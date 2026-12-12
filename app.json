@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "BISWAS MAYA AI",
+    "slug": "biswas-maya-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.biswas.mayaai",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#07152d"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.biswas.mayaai"
+    }
+  }
+}
