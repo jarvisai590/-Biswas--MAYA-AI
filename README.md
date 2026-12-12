@@ -1,32 +1,42 @@
 # BISWAS MAYA AI
 
-Expo React Native starter for the Maya assistant, based on the 73 supplied reference screenshots.
+Expo SDK 54 / React Native Android app for the Maya assistant, based on the 73 supplied reference screenshots.
 
-## Included in this first code drop
+## Current app screens
 
-- Home dashboard with Maya assistant identity and quick actions
-- Chat interface with local demo replies
-- Scanner screen and scan-mode selector
-- Voice assistant screen with demo session toggle
-- Settings navigation for Theme, Appearance, Behaviour, Typing, Voice Guardian, Face Lock/App Lock, Emergency SOS, Permissions, Event triggers, Optional actions, Battery saver and Connectors
-- Responsive native layout and bottom navigation
+- Home dashboard and quick actions
+- Chat interface (currently demo replies; live AI provider is not configured)
+- Scanner screen (camera capture is not wired yet)
+- Voice assistant screen (speech services are not configured yet)
+- Settings, privacy, automation and connector preference screens
 
-## Run locally
+## Build an Android APK with GitHub Actions
 
-1. Install Node.js LTS and Expo tooling.
-2. Clone this repository.
-3. Run `npm install`.
-4. Run `npx expo start`.
-5. Use Expo Go for a development preview, or build a native Android package with EAS Build.
+Every push to `main`, and every manual workflow run, starts the **Build Android APK** workflow.
 
-## Android APK build
+1. Open the repository's **Actions** tab.
+2. Select **Build Android APK**.
+3. Wait for the workflow to finish successfully.
+4. Open the completed run and download the `maya-ai-android-apk` artifact.
+5. Extract the ZIP and install the APK on an Android device.
 
-Configure an EAS project, then run `eas build -p android --profile preview`. EAS may require a free account and project setup.
+The workflow generates the native Android project with Expo Prebuild, builds a release APK using Gradle, and stores the APK as a GitHub Actions artifact for 14 days. No computer or local Android Studio installation is needed for this cloud build.
 
-## Important implementation status
+## Local development
 
-This is the first UI/navigation scaffold, not a finished production AI assistant. Chat replies are demo responses. Camera capture, speech recognition/synthesis, face authentication, SOS delivery, OAuth connectors, cloud sync, payments, booking, maps, push notifications and admin services still need provider configuration, backend implementation, permissions and testing. Do not store API secrets in the app; use a secure backend.
+```bash
+npm install
+npx expo start
+```
 
-## Reference
+## Android app identity
 
-The app structure and visual direction are based on the 73 Maya screenshots supplied by the project owner.
+- App name: BISWAS MAYA AI
+- Android application ID: `com.biswas.mayaai`
+- Expo SDK: 54
+
+## Implementation status
+
+This repository is an actively developing app scaffold, not yet a complete production AI assistant. Chat replies are local demo responses. Live AI requires a provider and a secure backend; camera scanning, speech recognition/synthesis, face authentication, SOS delivery and third-party OAuth connectors still require native integration, provider configuration and device testing.
+
+Never put private API keys or OAuth client secrets in the mobile app source. Use GitHub/hosting secrets and a secure backend for credentials.
