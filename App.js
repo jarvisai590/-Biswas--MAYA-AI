@@ -74,6 +74,10 @@ export default function App() {
   const [messages,setMessages]=useState([{from:'maya',text:'Hello! I’m Maya. I’m here to listen, help you think, and make everyday tasks easier. What would you like to do today?'}]);
   const [busy,setBusy]=useState(false);
   const [notificationOn,setNotificationOn]=useState(false);
+  const [proactiveEnabled,setProactiveEnabled]=useState(false);
+  const voiceTranscriptRef=useRef('');
+  const voiceAutoSubmitRef=useRef(false);
+  const voiceCommandHandlerRef=useRef(null);
   const [loaded,setLoaded]=useState(false);
   const [notesLoaded,setNotesLoaded]=useState(false);
   const [lastError,setLastError]=useState('');
@@ -114,10 +118,10 @@ export default function App() {
 
   useEffect(()=>{
     const startSub=ExpoSpeechRecognitionModule.addListener('start',()=>setListening(true));
-    const endSub=ExpoSpeechRecognitionModule.addListener('end',()=>setListening(false));
+    const endSub=ExpoSpeechRecognitionModule.addListener('end',()=>{setListening(false);if(voiceAutoSubmitRef.current){voiceAutoSubmitRef.current=false;const spoken=voiceTranscriptRef.current.trim();voiceTranscriptRef.current='';if(spoken)voiceCommandHandlerRef.current?.(spoken);}});
     const resultSub=ExpoSpeechRecognitionModule.addListener('result',(event)=>{
       const transcript=event.results?.[0]?.transcript;
-      if(transcript)setMessage(transcript);
+      if(transcript){setMessage(transcript);if(event.isFinal)voiceTranscriptRef.current=transcript;}
     });
     const errorSub=ExpoSpeechRecognitionModule.addListener('error',(event)=>{
       setListening(false);
@@ -161,8 +165,9 @@ export default function App() {
       const permission=await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if(!permission.granted){Alert.alert('মাইক্রোফোন অনুমতি প্রয়োজন','MAYA-কে ভয়েস কমান্ড দিতে Android-এর microphone permission চালু করো।');return;}
       setLastError('');
+      voiceTranscriptRef.current='';voiceAutoSubmitRef.current=true;
       ExpoSpeechRecognitionModule.start({lang:'bn-BD',interimResults:true,continuous:false,maxAlternatives:1});
-    }catch(e){setListening(false);Alert.alert('ভয়েস চালু হয়নি',e.message||'তোমার ফোনের speech recognition service পরীক্ষা করো।');}
+    }catch(e){voiceAutoSubmitRef.current=false;setListening(false);Alert.alert('ভয়েস চালু হয়নি',e.message||'তোমার ফোনের speech recognition service পরীক্ষা করো।');}
   };
   const stopVoiceInput=()=>{try{ExpoSpeechRecognitionModule.stop();}catch(e){setListening(false);}};
   const speakMayaReply=async(text,force=false)=>{
@@ -193,6 +198,45 @@ export default function App() {
       setMessages(old=>[...old,{from:'maya',text:'এই মুহূর্তে সংযোগ হচ্ছে না। একটু পরে আবার চেষ্টা করি?'}].slice(-100));      setLastError(e?.message||'সংযোগে সমস্যা হয়েছে');
     }finally{setBusy(false);}
   };
+  const handleVoiceCommand=async(spoken)=>{
+    const command=String(spoken||'').trim().toLowerCase();
+    const routes=[
+      {keys:['open notes','show notes','নোট খোলো','নোট দেখাও'],screen:'notes'},
+      {keys:['open memory','show memory','মেমোরি খোলো','স্মৃতি দেখাও'],screen:'memory'},
+      {keys:['open settings','show settings','সেটিংস খোলো'],screen:'settings'},
+      {keys:['open visual hub','open camera','ভিজ্যুয়াল হাব খোলো','ক্যামেরা খোলো'],screen:'vision'},
+      {keys:['open agent','start agent','এজেন্ট খোলো'],screen:'agent'},
+      {keys:['go home','open home','হোমে যাও'],screen:'home'},
+      {keys:['open chat','talk to maya','চ্যাট খোলো'],screen:'chat'}
+    ];
+    const route=routes.find(item=>item.keys.some(key=>command===key||command.includes(key)));
+    if(route){setScreen(route.screen);setMessage('');return;}
+    if(['enable daily check-ins','turn on check-ins','maya check on me','দৈনিক খোঁজ নেওয়া চালু করো'].includes(command)){await enableProactiveCompanion();return;}
+    if(['disable daily check-ins','turn off check-ins','stop check-ins','দৈনিক খোঁজ নেওয়া বন্ধ করো'].includes(command)){await disableProactiveCompanion();return;}
+    if(command==='stop'||command==='stop listening'||command==='বন্ধ করো'||command==='থামো'){stopVoiceInput();return;}
+    await send(spoken);
+  };
+  useEffect(()=>{voiceCommandHandlerRef.current=handleVoiceCommand;});
+  useEffect(()=>{AsyncStorage.getItem('@maya_proactive_checkins').then(value=>setProactiveEnabled(value==='yes')).catch(()=>{});},[]);
+  const enableProactiveCompanion=async()=>{
+    if(!skillEnabled('reminders')){Alert.alert('Reminders skill is off','Enable Reminders in Skills first.');return;}
+    try{
+      let status=(await Notifications.getPermissionsAsync()).status;
+      if(status!=='granted')status=(await Notifications.requestPermissionsAsync()).status;
+      if(status!=='granted'){Alert.alert('Permission needed','Allow notifications in Android settings to receive Maya check-ins.');return;}
+      await Notifications.setNotificationChannelAsync('maya-companion',{name:'Maya check-ins',importance:Notifications.AndroidImportance.DEFAULT,vibrationPattern:[0,180,100,180],lightColor:'#55C8FF'});
+      await Promise.all([9,13,21].map(hour=>Notifications.cancelScheduledNotificationAsync('maya-checkin-'+hour).catch(()=>{})));
+      const moments=[
+        {hour:9,minute:0,title:'Good morning 💙',body:'Good morning. How did you sleep? I hope today treats you kindly.'},
+        {hour:13,minute:0,title:'Maya is checking in',body:'Have you had lunch and taken a little break? How are you feeling?'},
+        {hour:21,minute:0,title:'A little check-in from Maya',body:'How was your day? If something is on your mind, I’m here to listen.'}
+      ];
+      for(const item of moments)await Notifications.scheduleNotificationAsync({identifier:'maya-checkin-'+item.hour,content:{title:item.title,body:item.body,sound:true,data:{kind:'maya-checkin'}},trigger:{hour:item.hour,minute:item.minute,repeats:true,channelId:'maya-companion'}});
+      await AsyncStorage.setItem('@maya_proactive_checkins','yes');setProactiveEnabled(true);
+      Alert.alert('Maya check-ins enabled','Maya will send up to three gentle daily check-ins. You can turn them off any time.');
+    }catch(e){Alert.alert('Could not enable check-ins',e?.message||'Please try again.');}
+  };
+  const disableProactiveCompanion=async()=>{await Promise.all([9,13,21].map(hour=>Notifications.cancelScheduledNotificationAsync('maya-checkin-'+hour).catch(()=>{})));await AsyncStorage.setItem('@maya_proactive_checkins','no');setProactiveEnabled(false);};
   const enableReminder=async()=>{
     if(!skillEnabled('reminders')){Alert.alert('Reminder skill বন্ধ','Skills থেকে Reminder চালু করো।');return;}
     try{
@@ -344,7 +388,7 @@ export default function App() {
     <View style={s.settingCard}><Text style={s.settingTitle}>{account?account.email:'MAYA Cloud Account'}</Text><Text style={s.settingSub}>{cloudReady?'Cloud login configured':'Supabase URL ও anon key সেট করতে হবে'}</Text>{account?<PrimaryButton title="Sign Out" secondary onPress={async()=>{await signOut();setAccount(null);}}/>:<><TextInput value={displayName} onChangeText={setDisplayName} placeholder="তোমার নাম (Sign up-এর জন্য)" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Password (কমপক্ষে ৬ অক্ষর)" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title={authBusy?'অপেক্ষা করো...':'Sign In'} onPress={()=>submitAuth(false)} disabled={!cloudReady||authBusy||!email||!password}/><PrimaryButton title="নতুন Account তৈরি" secondary onPress={()=>submitAuth(true)} disabled={!cloudReady||authBusy||!email||password.length<6}/></>}</View>
     <Text style={s.sectionTitle}>Preferences & Notifications</Text>
     <View style={s.settingCard}><Text style={s.settingTitle}>MAYA Voice</Text><Text style={s.settingSub}>ElevenLabs-এর নির্বাচিত কণ্ঠে MAYA-র উত্তর শোনো।</Text><PrimaryButton title={voiceEnabled?'ভয়েস চালু আছে — বন্ধ করো':'ভয়েস বন্ধ — চালু করো'} onPress={()=>setVoiceEnabled(value=>!value)} secondary/><PrimaryButton title="Test MAYA Voice" onPress={()=>{setVoiceEnabled(true);speakMayaReply('হ্যালো, আমি মায়া। তোমার সঙ্গে বাংলায় কথা বলতে পেরে ভালো লাগছে।',true);}} secondary/></View>
-    <View style={s.settingCard}><Text style={s.settingTitle}>দৈনিক reminder</Text><Text style={s.settingSub}>প্রতিদিন সকাল ৯টায় Maya-র স্থানীয় notification।</Text><PrimaryButton title={notificationOn?'Reminder বন্ধ করো':'Reminder চালু করো'} onPress={notificationOn?disableReminder:enableReminder} secondary/></View>
+    <View style={s.settingCard}><Text style={s.settingTitle}>Proactive Maya Check-ins</Text><Text style={s.settingSub}>With your permission, Maya can send gentle morning, afternoon and evening check-ins. Notifications are scheduled locally on this phone.</Text><PrimaryButton title={proactiveEnabled?'Turn Check-ins Off':'Enable Daily Check-ins'} onPress={proactiveEnabled?disableProactiveCompanion:enableProactiveCompanion} secondary/><Text style={s.settingSub}>Voice commands: “Open Notes”, “Open Memory”, “Open Settings”, “Open Visual Hub”, or simply tell Maya how you feel.</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>কথোপকথনের ভাষা</Text><Text style={s.settingSub}>বাংলা ও ইংরেজিতে লিখে কথা বলতে পারো।</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>অ্যাপের তথ্য</Text><Text style={s.settingSub}>MAYA AI • Android companion • Gemini chat service</Text></View>
   </ScrollView>;
