@@ -19,6 +19,7 @@ jobs:
           node --check api/index.js
           node --check api/chat.js
           node --check api/agent.js
+          node --check api/subagents.js
           node --check api/vision.js
           node --check api/tts.js
           node --check api/data.js

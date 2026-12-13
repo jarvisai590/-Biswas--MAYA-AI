@@ -5,8 +5,9 @@ export const DEFAULT_SKILLS = [
  { id:'memory',name:'দীর্ঘমেয়াদি স্মৃতি',description:'তোমার হাতে যোগ করা তথ্য chat-এ ব্যবহার',enabled:true },
  { id:'notes',name:'নোট',description:'স্থানীয় নোট তৈরি ও সংরক্ষণ',enabled:true },
  { id:'vision',name:'Visual Hub',description:'ক্যামেরা ও নির্বাচিত স্ক্রিনশট বিশ্লেষণ',enabled:true },
- { id:'device',name:'ফোনের কাজ',description:'অনুমতি নিয়ে dialer, SMS composer ও allowlisted apps খোলা',enabled:true },
- { id:'agent',name:'Agent planning',description:'কাজকে ধাপে ভাগ করে নিরাপদ device action প্রস্তাব',enabled:true },
+ { id:'device',name:'ফোনের কাজ',description:'অনুমতি নিয়ে dialer, SMS composer, social app links ও HTTPS browser links খোলা',enabled:true },
+ { id:'agent',name:'Agent planning',description:'কাজকে ধাপে ভাগ করে অনুমোদিত phone ও browser action প্রস্তাব',enabled:true },
+ { id:'subagents',name:'Sub-agents',description:'পরিকল্পনা, বিশ্লেষণ ও নিরাপত্তা—তিনটি সমান্তরাল সহকারী',enabled:true },
  { id:'reminders',name:'রিমাইন্ডার',description:'স্থানীয় notification reminder',enabled:true }
 ];
 export function buildCompanionContext(character,skills,memories){

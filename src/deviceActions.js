@@ -3,6 +3,8 @@ import { Linking } from 'react-native';
 const APP_LINKS = {
   youtube: 'https://www.youtube.com/',
   whatsapp: 'https://wa.me/',
+  instagram: 'https://www.instagram.com/',
+  telegram: 'https://t.me/',
   maps: 'https://www.google.com/maps',
   chrome: 'https://www.google.com/',
   facebook: 'https://www.facebook.com/',
