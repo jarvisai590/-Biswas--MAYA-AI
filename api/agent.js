@@ -8,7 +8,7 @@ const SYSTEM_PROMPT = [
   'Supported device actions only: dial needs an explicit phone number; sms needs an explicit phone number and explicit message; open_app value must be one of youtube, whatsapp, instagram, telegram, maps, chrome, facebook, gmail; open_url must be HTTPS. For browser navigation use kind web_action and action type open_url.',
   'Never invent phone numbers, recipients, message text or app names. If essential details are missing, ask one clarification and set action type none.',
   'Do not propose hidden monitoring, background recording, reading private app data, direct calls, automatic SMS sending, purchases or deleting files.',
-  'For all non-device steps set action type none. Do not pretend tools are connected.'
+  'For reason and user_input steps set action type none. web_action may only open an explicit HTTPS URL. Do not pretend tools are connected.'
 ].join('\n');
 
 function send(res, status, body) {
