@@ -236,7 +236,7 @@ export default function App() {
       Alert.alert('Maya check-ins enabled','Maya will send up to three gentle daily check-ins. You can turn them off any time.');
     }catch(e){Alert.alert('Could not enable check-ins',e?.message||'Please try again.');}
   };
-  const disableProactiveCompanion=async()=>{await Notifications.cancelAllScheduledNotificationsAsync();await AsyncStorage.setItem('@maya_proactive_checkins','no');setProactiveEnabled(false);};
+  const disableProactiveCompanion=async()=>{await Promise.all([9,13,21].map(hour=>Notifications.cancelScheduledNotificationAsync('maya-checkin-'+hour).catch(()=>{})));await AsyncStorage.setItem('@maya_proactive_checkins','no');setProactiveEnabled(false);};
   const enableReminder=async()=>{
     if(!skillEnabled('reminders')){Alert.alert('Reminder skill বন্ধ','Skills থেকে Reminder চালু করো।');return;}
     try{
