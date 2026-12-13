@@ -49,4 +49,5 @@ The repository contains EAS preview APK configuration. APK creation and physical
 - The Agent only executes the allowlisted Android intents shown in the app, with a separate confirmation for each action; it is not unrestricted autonomous control.
 - Website Agent currently plans tasks; it does not control the user's phone.
 - Cross-device cloud features require the Supabase SQL setup and environment variables above.
+- Microphone permission is requested only when the user starts voice input; notification permission is requested only when the user enables reminders. Audio playback is released when the app screen is unmounted.
 - Voice playback, notifications, permissions, camera and Android 10 behaviour must be verified on the target phone.
