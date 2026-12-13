@@ -1,26 +1,41 @@
 # BISWAS MAYA AI
 
-Expo SDK 54 / React Native Android app for the Maya assistant, based on the 73 supplied reference screenshots.
+MAYA AI is a companion project with an Expo SDK 54 Android app, a responsive web experience, and a shared server-side Gemini chat endpoint.
 
-## Current app screens
+## Web experience
 
-- Home dashboard and quick actions
-- Chat interface (currently demo replies; live AI provider is not configured)
-- Scanner screen (camera capture is not wired yet)
-- Voice assistant screen (speech services are not configured yet)
-- Settings, privacy, automation and connector preference screens
+- Responsive dark galaxy-inspired MAYA landing page.
+- Animated orb, product sections, and floating chat panel.
+- Bengali and English chat through the existing `/api/chat` endpoint.
+- Browser-local chat history using localStorage.
+- The website is served from `api/index.js`; the Vercel root route serves the website.
 
-## Build an Android APK with GitHub Actions
+## Android app
 
-Every push to `main`, and every manual workflow run, starts the **Build Android APK** workflow.
+- Expo SDK 54 / React Native.
+- Android application ID: `com.biswas.mayaai`.
+- Local chat history, speech recognition and speech playback are being developed.
+- The mobile app calls the same `/api/chat` endpoint.
 
-1. Open the repository's **Actions** tab.
-2. Select **Build Android APK**.
-3. Wait for the workflow to finish successfully.
-4. Open the completed run and download the `maya-ai-android-apk` artifact.
-5. Extract the ZIP and install the APK on an Android device.
+## Vercel deployment
 
-The workflow generates the native Android project with Expo Prebuild, builds a release APK using Gradle, and stores the APK as a GitHub Actions artifact for 14 days. No computer or local Android Studio installation is needed for this cloud build.
+1. Import this repository into Vercel.
+2. In Vercel Project Settings → Environment Variables, set `GEMINI_API_KEY`.
+3. Deploy the project.
+4. The website is served at `/` and the chat API at `/api/chat`.
+
+Never put Gemini API keys or other private credentials in frontend code, the Android app, or GitHub source files.
+
+## Current limitations
+
+- Website chat history is stored only in that browser. It does not yet sync with Android or another browser.
+- Secure user registration/login and cross-device memory require an authentication provider and database; they are not claimed as implemented yet.
+- Voice experience depends on browser/device speech support and is not part of this first website release.
+- Android features must be tested on a physical device before calling the app production-ready.
+
+## Android APK
+
+The repository's GitHub Actions workflow can build an Android APK. Open the Actions tab, select the Android build workflow, and download its artifact after a successful run.
 
 ## Local development
 
@@ -28,32 +43,3 @@ The workflow generates the native Android project with Expo Prebuild, builds a r
 npm install
 npx expo start
 ```
-
-## Android app identity
-
-- App name: BISWAS MAYA AI
-- Android application ID: `com.biswas.mayaai`
-- Expo SDK: 54
-
-## Implementation status
-
-This repository is an actively developing app scaffold, not yet a complete production AI assistant. Chat replies are local demo responses. Live AI requires a provider and a secure backend; camera scanning, speech recognition/synthesis, face authentication, SOS delivery and third-party OAuth connectors still require native integration, provider configuration and device testing.
-
-Never put private API keys or OAuth client secrets in the mobile app source. Use GitHub/hosting secrets and a secure backend for credentials.
-
-
-## Live Gemini chat setup
-
-The mobile app calls a secure server endpoint; the Gemini key must never be embedded in the APK.
-
-1. Import this repository into Vercel and deploy it. The `api/chat.js` file becomes `/api/chat`.
-2. In Vercel Project Settings → Environment Variables, add `GEMINI_API_KEY` with the key from Google AI Studio. Redeploy after adding it.
-3. Copy the deployed project URL (for example, `https://your-project.vercel.app`).
-4. In GitHub repository Settings → Secrets and variables → Actions → Variables, add a repository variable named `MAYA_API_URL` with that URL (no trailing slash).
-5. Run the **Build Android APK** workflow again and download the new artifact.
-
-The API endpoint accepts chat history and returns a Gemini response. Do not commit API keys, paste them into source code, or send them in chat.
-
-## Features not yet implemented
-
-The cinematic animated intro/orb, live speech recognition and speech synthesis, native scanner, Android device automation, and Windows PC companion are not yet implemented in this repository. The existing Voice and Scanner screens are UI placeholders. PC control will require a separately installed Windows companion and explicit user approval for each sensitive operation.
