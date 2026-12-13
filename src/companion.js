@@ -15,6 +15,6 @@ export function buildCompanionContext(character,skills,memories){
   tone:String(character?.tone||'').slice(0,160),
   instructions:String(character?.instructions||'').slice(0,500),
   skills:(Array.isArray(skills)?skills:[]).filter(item=>item?.enabled).map(item=>item.name).slice(0,20),
-  memories:(Array.isArray(memories)?memories:[]).map(item=>item?.text).filter(Boolean).slice(0,12)
+  memories:(Array.isArray(skills)&&skills.some(item=>item?.id==='memory'&&item.enabled)?(Array.isArray(memories)?memories:[]):[]).map(item=>item?.text).filter(Boolean).slice(0,12)
  };
 }
