@@ -194,7 +194,7 @@ export default function App() {
     <View style={s.profileCard}><View style={s.profileAvatar}><Text style={{color:C.bg,fontWeight:'900',fontSize:24}}>ত</Text></View><View style={{flex:1}}><Text style={s.profileName}>তোমার MAYA</Text><Text style={s.profileSub}>Personal AI Companion</Text></View><Text style={{color:C.mint}}>✳</Text></View>
     <Text style={s.sectionTitle}>পছন্দ ও নোটিফিকেশন</Text>
     <View style={s.settingCard}><Text style={s.settingTitle}>দৈনিক reminder</Text><Text style={s.settingSub}>প্রতিদিন সকাল ৯টায় Maya-র স্থানীয় notification।</Text><PrimaryButton title={notificationOn?'Reminder বন্ধ করো':'Reminder চালু করো'} onPress={notificationOn?disableReminder:enableReminder} secondary/></View>
-    <View style={s.settingCard}><Text style={s.settingTitle}>কথোপকথনের ভাষা</Text><Text style={s.settingSub}>বাংলা ও ইংরেজিতে কথা বলতে পারো। Voice input বাংলা (বাংলাদেশ) ব্যবহার করে।</Text></View>
+    <View style={s.settingCard}><Text style={s.settingTitle}>কথোপকথনের ভাষা</Text><Text style={s.settingSub}>বাংলা ও ইংরেজিতে লিখে কথা বলতে পারো।</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>অ্যাপের তথ্য</Text><Text style={s.settingSub}>MAYA AI • Android companion • Gemini chat service</Text></View>
   </ScrollView>;
 
