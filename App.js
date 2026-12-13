@@ -86,14 +86,40 @@ export default function App() {
   const [messages, setMessages] = useState([{ from: 'maya', text: 'Good day! I am Maya. How can I help you today?' }]);
   const [scanMode, setScanMode] = useState('Document');
   const [voiceOn, setVoiceOn] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const selectedSettings = useMemo(() => detailCopy[screen] || [], [screen]);
 
   const go = (name) => { setScreen(name); setTab(name === 'Scanner' ? 'Scan' : name === 'Voice' ? 'Voice' : name === 'Settings' || detailCopy[name] ? 'Settings' : 'Home'); };
-  const sendMessage = () => {
+  const sendMessage = async () => {
     const clean = message.trim();
-    if (!clean) return;
-    setMessages(old => [...old, { from: 'you', text: clean }, { from: 'maya', text: 'I received your message. Connect an AI provider in the project settings to enable live AI responses.' }]);
+    if (!clean || isSending) return;
+    const previous = messages;
+    setMessages(old => [...old, { from: 'you', text: clean }]);
     setMessage('');
+    const endpoint = process.env.EXPO_PUBLIC_MAYA_API_URL;
+    if (!endpoint) {
+      setMessages(old => [...old, { from: 'maya', text: 'Maya AI backend is not configured yet. Deploy the /api/chat.js endpoint and set EXPO_PUBLIC_MAYA_API_URL, then rebuild the app.' }]);
+      return;
+    }
+    setIsSending(true);
+    try {
+      const history = [...previous, { from: 'you', text: clean }].slice(-20).map(m => ({
+        role: m.from === 'maya' ? 'model' : 'user',
+        text: m.text
+      }));
+      const response = await fetch(endpoint.replace(/\\/$/, '') + '/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'AI request failed');
+      setMessages(old => [...old, { from: 'maya', text: data.reply || 'I could not create a response.' }]);
+    } catch (error) {
+      setMessages(old => [...old, { from: 'maya', text: 'Maya could not connect: ' + (error.message || 'Please try again.') }]);
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const renderHome = () => <ScrollView contentContainerStyle={styles.content}>
@@ -124,7 +150,7 @@ export default function App() {
       <View style={styles.chatIntro}><View style={styles.smallOrb}><Text style={styles.orbGlyph}>✦</Text></View><Text style={styles.chatHeading}>Chat with Maya</Text><Text style={styles.settingSub}>Your ideas have a place to grow.</Text></View>
       {messages.map((m, i) => <View key={i} style={[styles.messageBubble, m.from === 'you' ? styles.userBubble : styles.mayaBubble]}><Text style={[styles.messageText, m.from === 'you' && { color: 'white' }]}>{m.text}</Text></View>)}
     </ScrollView>
-    <View style={styles.composer}><TextInput value={message} onChangeText={setMessage} placeholder="Message Maya..." placeholderTextColor="#94a3b8" style={styles.composerInput} multiline /><Pressable onPress={sendMessage} style={styles.sendButton}><Text style={styles.sendText}>↑</Text></Pressable></View>
+    <View style={styles.composer}><TextInput value={message} onChangeText={setMessage} placeholder={isSending ? "Maya is thinking..." : "Message Maya..."} editable={!isSending} placeholderTextColor="#94a3b8" style={styles.composerInput} multiline /><Pressable onPress={sendMessage} style={styles.sendButton}><Text style={styles.sendText}>↑</Text></Pressable></View>
   </KeyboardAvoidingView>;
 
   const renderScanner = () => <ScrollView contentContainerStyle={styles.content}>
