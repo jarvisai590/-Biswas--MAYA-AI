@@ -24,7 +24,7 @@ Rules:
 - Treat sending messages, making calls, purchases, deleting data, sharing files, changing settings, and accessing private content as confirmation-required.
 - All device_action and web_action steps must require confirmation.
 - If the request is ambiguous or missing an essential detail, set needs_clarification=true and ask one concise question.
-- Do not invent device capabilities or pretend tools are connected.
+- For a concrete phone action, add an action object: dial requires an explicit phone number; sms requires an explicit phone number and concise message; open_app value must be one of youtube, whatsapp, maps, chrome, facebook, gmail; open_url must be HTTPS. If details are missing, ask one clarification and use type none.\n- Never infer or invent phone numbers, recipients, message text, or app names.\n- Do not invent device capabilities or pretend tools are connected.
 - Maximum 8 steps. Prefer practical, small steps.`;
 
 function send(res, status, body) {
@@ -43,7 +43,18 @@ function cleanPlan(value) {
       kind,
       // Actions are never auto-approved by this planning endpoint.
       requires_confirmation: kind === 'device_action' || kind === 'web_action'
-        ? true : Boolean(step?.requires_confirmation)
+        ? true : Boolean(step?.requires_confirmation),
+      action: (() => {
+        const a = step?.action && typeof step.action === 'object' ? step.action : {};
+        const type = ['dial','sms','open_app','open_url','none'].includes(a.type) ? a.type : 'none';
+        let value = String(a.value || '').slice(0, 500);
+        let message = String(a.message || '').slice(0, 500);
+        if (type === 'open_app' && !['youtube','whatsapp','maps','chrome','facebook','gmail'].includes(value.toLowerCase())) return { type:'none', value:'', message:'' };
+        if (type === 'open_url' && !/^https:\/\//i.test(value)) return { type:'none', value:'', message:'' };
+        if ((type === 'dial' || type === 'sms') && !/^\\+?[0-9][0-9\\s().-]{4,22}$/.test(value)) return { type:'none', value:'', message:'' };
+        if (type === 'sms' && !message) return { type:'none', value:'', message:'' };
+        return { type, value, message };
+      })()
     };
   });
   return {
