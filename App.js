@@ -103,6 +103,20 @@ export default function App() {
     });
     return()=>{startSub.remove();endSub.remove();resultSub.remove();errorSub.remove();};
   },[]);
+  useEffect(()=>{
+    const timer=setTimeout(async()=>{
+      if(Platform.OS!=='android')return;
+      try{
+        const mic=await ExpoSpeechRecognitionModule.getPermissionsAsync();
+        if(!mic.granted&&mic.canAskAgain)await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      }catch(e){}
+      try{
+        const notification=await Notifications.getPermissionsAsync();
+        if(notification.status!=='granted')await Notifications.requestPermissionsAsync();
+      }catch(e){}
+    },3200);
+    return()=>clearTimeout(timer);
+  },[]);
   useEffect(()=>{const t=setTimeout(()=>setScreen('home'),2300);return()=>clearTimeout(t);},[]);
   useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setAccount(data.session?.user||null));const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAccount(session?.user||null));return()=>subscription.unsubscribe();},[]);
   useEffect(()=>{if(!account||!supabase)return;let alive=true;loadCloudChat().then(rows=>{if(alive&&rows.length)setMessages(rows);}).catch(e=>{if(alive)setLastError('Cloud history লোড হয়নি: '+(e.message||''));});return()=>{alive=false;};},[account?.id]);
