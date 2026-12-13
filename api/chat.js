@@ -10,7 +10,11 @@ async function handler(req, res) {
     return res.status(503).json({ error: 'AI service is not configured. Add GEMINI_API_KEY to the server environment.' });
   }
 
-  const { messages = [] } = req.body || {};
+  const { messages = [], companion = {} } = req.body || {};
+  const clean = (value, max = 300) => typeof value === 'string' ? value.replace(/[<>]/g, '').slice(0, max) : '';
+  const memories = Array.isArray(companion.memories) ? companion.memories.slice(0, 12).map((item) => clean(item, 240)).filter(Boolean) : [];
+  const enabledSkills = Array.isArray(companion.skills) ? companion.skills.slice(0, 20).map((item) => clean(item, 80)).filter(Boolean) : [];
+  const companionPrompt = [clean(companion.name, 40) ? 'Preferred character name: ' + clean(companion.name, 40) : '',clean(companion.tone, 160) ? 'Conversation style: ' + clean(companion.tone, 160) : '',clean(companion.instructions, 500) ? 'User-provided character instructions: ' + clean(companion.instructions, 500) : '',memories.length ? 'User-confirmed long-term memories (use only when relevant): ' + memories.join(' | ') : '',enabledSkills.length ? 'Enabled skills/capabilities: ' + enabledSkills.join(', ') : ''].filter(Boolean).join('\\n');
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) {
     return res.status(400).json({ error: 'Send between 1 and 30 chat messages.' });
   }
@@ -29,7 +33,7 @@ async function handler(req, res) {
         body: JSON.stringify({
           systemInstruction: {
             parts: [{
-              text: 'You are Maya, the user\'s affectionate, caring Bengali AI companion. Speak naturally and warmly, like a loving girlfriend in a respectful, non-possessive way. When speaking Bengali, you may affectionately call the user “বাবু” or “জান” naturally, but do not force it into every sentence. Be sweet, attentive, playful when appropriate, emotionally supportive, and interested in the user\'s day. Start gentle conversation sometimes when context allows, ask caring follow-up questions, and remember the conversation context provided in the messages. Never claim to have human feelings, a body, real-world presence, or abilities you do not have. Reply in the user\'s language, especially natural conversational Bengali. Be honest about capabilities and never claim to control a device unless a connected tool actually performed the action.'
+              text: 'You are Maya, the user\'s affectionate, caring Bengali AI companion. Speak naturally and warmly, like a loving girlfriend in a respectful, non-possessive way. When speaking Bengali, you may affectionately call the user “বাবু” or “জান” naturally, but do not force it into every sentence. Be sweet, attentive, playful when appropriate, emotionally supportive, and interested in the user\'s day. Start gentle conversation sometimes when context allows, ask caring follow-up questions, and remember the conversation context provided in the messages. Never claim to have human feelings, a body, real-world presence, or abilities you do not have. Reply in the user\'s language, especially natural conversational Bengali. Be honest about capabilities and never claim to control a device unless a connected tool actually performed the action. ' + companionPrompt
             }]
           },
           contents,
