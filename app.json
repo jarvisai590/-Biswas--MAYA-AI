@@ -7,7 +7,13 @@
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "plugins": [
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "color": "#39A8FF",
+          "defaultChannel": "maya-reminders"
+        }
+      ],
       [
         "expo-image-picker",
         {
