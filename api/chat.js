@@ -14,7 +14,7 @@ async function handler(req, res) {
   const companion = incomingCompanion && typeof incomingCompanion === 'object' && !Array.isArray(incomingCompanion) ? incomingCompanion : {};
   const clean = (value, max = 300) => typeof value === 'string' ? value.replace(/[<>]/g, '').slice(0, max) : '';
   const memories = Array.isArray(companion.memories) ? companion.memories.slice(0, 12).map((item) => clean(item, 240)).filter(Boolean) : [];
-  const enabledSkills = Array.isArray(companion.skills) ? companion.skills.slice(0, 20).map((item) => clean(item, 80)).filter(Boolean) : [];
+  const enabledSkills = Array.isArray(companion.skills) ? companion.skills.slice(0, 20).map((item) => typeof item === 'string' ? clean(item, 80) : (item && item.enabled !== false ? clean(item.name, 80) : '')).filter(Boolean) : [];
   const companionPrompt = [clean(companion.name, 40) ? 'Preferred character name: ' + clean(companion.name, 40) : '',clean(companion.tone, 160) ? 'Conversation style: ' + clean(companion.tone, 160) : '',clean(companion.instructions, 500) ? 'User-provided character instructions: ' + clean(companion.instructions, 500) : '',memories.length ? 'User-confirmed long-term memories (use only when relevant): ' + memories.join(' | ') : '',enabledSkills.length ? 'Enabled skills/capabilities: ' + enabledSkills.join(', ') : ''].filter(Boolean).join('\n');
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) {
     return res.status(400).json({ error: 'Send between 1 and 30 chat messages.' });
