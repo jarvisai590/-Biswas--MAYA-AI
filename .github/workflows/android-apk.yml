@@ -74,8 +74,9 @@ jobs:
             echo "Gradle build attempt $attempt of 4"
             if ./gradlew --no-daemon --max-workers=2 assembleRelease; then
               exit 0
+            else
+              status=$?
             fi
-            status=$?
             if [ "$attempt" -eq 4 ]; then
               echo "Gradle build failed after 4 attempts."
               exit "$status"
