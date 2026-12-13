@@ -2,7 +2,7 @@
   "expo": {
     "name": "BISWAS MAYA AI",
     "slug": "biswas-maya-ai",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
@@ -13,11 +13,18 @@
           "color": "#39A8FF",
           "defaultChannel": "maya-reminders"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "MAYA-কে ছবি বা স্ক্রিনশট বিশ্লেষণের জন্য ছবি বেছে নিতে অনুমতি দিন।",
+          "cameraPermission": "MAYA-তে ছবি তুলতে ক্যামেরা ব্যবহারের অনুমতি দিন।"
+        }
       ]
     ],
     "android": {
       "package": "com.biswas.mayaai",
-      "versionCode": 3,
+      "versionCode": 4,
       "permissions": [
         "POST_NOTIFICATIONS",
         "VIBRATE"
