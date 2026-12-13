@@ -31,9 +31,9 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # GitHub-hosted Ubuntu runners already include Android command-line tools.
+      # Do not use android-actions/setup-android here: its default 'tools' package
+      # is obsolete and causes sdkmanager to fail before the build starts.
       - name: Locate Android SDK manager
         id: sdk
         shell: bash
@@ -41,7 +41,7 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           if [ -z "$SDKMANAGER" ]; then
             echo "sdkmanager was not found under $ANDROID_HOME/cmdline-tools"
-            find "$ANDROID_HOME" -maxdepth 4 -type f -name sdkmanager -print || true
+            find "$ANDROID_HOME" -maxdepth 5 -type f -name sdkmanager -print || true
             exit 1
           fi
           echo "sdkmanager=$SDKMANAGER" >> "$GITHUB_OUTPUT"
