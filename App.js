@@ -98,6 +98,7 @@ export default function App() {
   const [companionLoaded,setCompanionLoaded]=useState(false);
   const [cloudProfileLoadedFor,setCloudProfileLoadedFor]=useState(null);
   const [voiceEnabled,setVoiceEnabled]=useState(true);
+  const voiceSoundRef=useRef(null);
 
   useEffect(()=>{
     const startSub=ExpoSpeechRecognitionModule.addListener('start',()=>setListening(true));
@@ -150,6 +151,8 @@ export default function App() {
   useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_character_v1',JSON.stringify(character)).catch(()=>{});},[character,companionLoaded]);
   useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_skills_v1',JSON.stringify(skills)).catch(()=>{});},[skills,companionLoaded]);
   useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_memories_v1',JSON.stringify(savedMemories.slice(0,100))).catch(()=>{});},[savedMemories,companionLoaded]);
+  useEffect(()=>{AsyncStorage.getItem('@maya_voice_enabled').then(value=>{if(value!==null)setVoiceEnabled(value==='yes');}).catch(()=>{});},[]);
+  useEffect(()=>{AsyncStorage.setItem('@maya_voice_enabled',voiceEnabled?'yes':'no').catch(()=>{});},[voiceEnabled]);
 
   const startVoiceInput=async()=>{
     try{
@@ -163,11 +166,13 @@ export default function App() {
   const speakMayaReply=async(text)=>{
     if(!voiceEnabled||Platform.OS==='web'||!text)return;
     try{
+      if(voiceSoundRef.current){await voiceSoundRef.current.unloadAsync().catch(()=>{});voiceSoundRef.current=null;}
       const response=await fetch(API_URL+'/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||'ElevenLabs voice পাওয়া যায়নি');
       const {sound}=await Audio.Sound.createAsync({uri:'data:audio/mpeg;base64,'+data.audio},{shouldPlay:true});
-      sound.setOnPlaybackStatusUpdate(status=>{if(status.didJustFinish)sound.unloadAsync().catch(()=>{});});
+      voiceSoundRef.current=sound;
+      sound.setOnPlaybackStatusUpdate(status=>{if(status.didJustFinish){sound.unloadAsync().catch(()=>{});if(voiceSoundRef.current===sound)voiceSoundRef.current=null;}});
     }catch(e){setLastError('MAYA ভয়েস: '+(e.message||'ভয়েস চালু হয়নি')+'। Vercel-এ ELEVENLABS_API_KEY যোগ করা আছে কি না দেখো।');}
   };
   const send=async(overrideText)=>{
@@ -329,6 +334,7 @@ export default function App() {
     <Text style={s.sectionTitle}>অ্যাকাউন্ট</Text>
     <View style={s.settingCard}><Text style={s.settingTitle}>{account?account.email:'MAYA Cloud Account'}</Text><Text style={s.settingSub}>{cloudReady?'Cloud login configured':'Supabase URL ও anon key সেট করতে হবে'}</Text>{account?<PrimaryButton title="লগআউট" secondary onPress={async()=>{await signOut();setAccount(null);}}/>:<><TextInput value={displayName} onChangeText={setDisplayName} placeholder="তোমার নাম (Sign up-এর জন্য)" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="ইমেইল" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title={authBusy?'অপেক্ষা করো...':'লগইন'} onPress={()=>submitAuth(false)} disabled={!cloudReady||authBusy||!email||!password}/><PrimaryButton title="নতুন অ্যাকাউন্ট তৈরি" secondary onPress={()=>submitAuth(true)} disabled={!cloudReady||authBusy||!email||password.length<6}/></>}</View>
     <Text style={s.sectionTitle}>পছন্দ ও নোটিফিকেশন</Text>
+    <View style={s.settingCard}><Text style={s.settingTitle}>MAYA-র বাংলা ভয়েস</Text><Text style={s.settingSub}>ElevenLabs-এর নির্বাচিত কণ্ঠে MAYA-র উত্তর শোনো।</Text><PrimaryButton title={voiceEnabled?'ভয়েস চালু আছে — বন্ধ করো':'ভয়েস বন্ধ — চালু করো'} onPress={()=>setVoiceEnabled(value=>!value)} secondary/></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>দৈনিক reminder</Text><Text style={s.settingSub}>প্রতিদিন সকাল ৯টায় Maya-র স্থানীয় notification।</Text><PrimaryButton title={notificationOn?'Reminder বন্ধ করো':'Reminder চালু করো'} onPress={notificationOn?disableReminder:enableReminder} secondary/></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>কথোপকথনের ভাষা</Text><Text style={s.settingSub}>বাংলা ও ইংরেজিতে লিখে কথা বলতে পারো।</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>অ্যাপের তথ্য</Text><Text style={s.settingSub}>MAYA AI • Android companion • Gemini chat service</Text></View>
