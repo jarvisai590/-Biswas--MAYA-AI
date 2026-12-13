@@ -15,20 +15,39 @@
           "cameraPermission": "MAYA-তে ছবি তুলতে ক্যামেরার অনুমতি দিন।"
         }
       ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "MAYA-কে তোমার কথা শুনে ভয়েস কমান্ড বুঝতে মাইক্রোফোন ব্যবহারের অনুমতি দাও।",
+          "speechRecognitionPermission": "MAYA-র ভয়েস ইনপুটের জন্য স্পিচ রিকগনিশন চালু করার অনুমতি দাও।",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
       "./plugins/withMayaVoiceAssistant"
     ],
     "android": {
       "package": "com.biswas.mayaai",
       "versionCode": 6,
-      "permissions": ["POST_NOTIFICATIONS", "VIBRATE"],
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "VIBRATE"
+      ],
       "intentFilters": [
         {
           "action": "android.intent.action.ASSIST",
-          "category": ["android.intent.category.DEFAULT"]
+          "category": [
+            "android.intent.category.DEFAULT"
+          ]
         }
       ],
-      "adaptiveIcon": { "backgroundColor": "#07152d" }
+      "adaptiveIcon": {
+        "backgroundColor": "#07152d"
+      }
     },
-    "ios": { "bundleIdentifier": "com.biswas.mayaai" }
+    "ios": {
+      "bundleIdentifier": "com.biswas.mayaai"
+    }
   }
 }
