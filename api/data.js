@@ -38,7 +38,23 @@ module.exports = async function handler(req, res) {
       const fields = { memories: ['title','content','category'], notes: ['title','content','color'], conversations: ['title'], messages: ['conversation_id','role','content'] }[table];
       const record = { user_id: user.id };
       for (const f of fields) if (body[f] !== undefined) record[f] = body[f];
-      if (table === 'messages' && !['user','model'].includes(record.role)) return send(res, 400, { error: 'Invalid message role.' });
+      if (table === 'messages') {
+        if (!['user','model'].includes(record.role)) return send(res, 400, { error: 'Invalid message role.' });
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(record.conversation_id || ''))) {
+          return send(res, 400, { error: 'A valid conversation id is required.' });
+        }
+        const conversationQuery = new URLSearchParams({
+          select: 'id',
+          id: 'eq.' + record.conversation_id,
+          user_id: 'eq.' + user.id
+        });
+        const conversationResponse = await fetch(base + '/rest/v1/conversations?' + conversationQuery.toString(), { headers });
+        const ownedConversations = await conversationResponse.json();
+        if (!conversationResponse.ok) return send(res, 502, { error: 'Could not verify the conversation owner.' });
+        if (!Array.isArray(ownedConversations) || ownedConversations.length !== 1) {
+          return send(res, 400, { error: 'The conversation does not belong to this account.' });
+        }
+      }
       const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(record) });
       const data = await response.json();
       if (!response.ok) return send(res, response.status, { error: data?.message || 'Could not save data.' });
