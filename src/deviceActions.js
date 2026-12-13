@@ -21,15 +21,15 @@ export function describeDeviceAction(action) {
 export async function executeDeviceAction(action) {
   if (!action || typeof action !== 'object') throw new Error('কাজের ধরন পাওয়া যায়নি।');
   let url = '';
-  if (action.type === 'dial') {
-    const number = String(action.value || '').replace(/[\\s().-]/g, '');
-    if (!/^\\+?[0-9]{5,18}$/.test(number)) throw new Error('সঠিক ফোন নম্বর পাওয়া যায়নি।');
-    url = 'tel:' + number;
-  } else if (action.type === 'sms') {
-    const number = String(action.value || '').replace(/[\\s().-]/g, '');
-    if (!/^\\+?[0-9]{5,18}$/.test(number)) throw new Error('সঠিক SMS নম্বর পাওয়া যায়নি।');
-    const body = String(action.message || '').slice(0, 500);
-    url = 'sms:' + number + (body ? '?body=' + encodeURIComponent(body) : '');
+  if (action.type === 'dial' || action.type === 'sms') {
+    const number = String(action.value || '').replace(/[\s().-]/g, '');
+    if (!/^\+?[0-9]{5,18}$/.test(number)) throw new Error('সঠিক ফোন নম্বর পাওয়া যায়নি।');
+    if (action.type === 'dial') {
+      url = 'tel:' + number;
+    } else {
+      const body = String(action.message || '').slice(0, 500);
+      url = 'sms:' + number + (body ? '?body=' + encodeURIComponent(body) : '');
+    }
   } else if (action.type === 'open_app') {
     const name = String(action.value || '').toLowerCase().trim();
     if (!Object.prototype.hasOwnProperty.call(APP_LINKS, name)) throw new Error('এই অ্যাপটি নিরাপদ তালিকায় নেই।');
