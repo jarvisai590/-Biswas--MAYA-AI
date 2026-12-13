@@ -9,7 +9,7 @@ import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
 import { Audio } from 'expo-av';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
-import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat } from './src/cloud';
+import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat, loadCloudNotes, createCloudNote, deleteCloudNote, loadCloudMemories, createCloudMemory, deleteCloudMemory, loadCompanionSettings, saveCompanionSettings } from './src/cloud';
 import { planTask } from './src/agent';
 import { DEFAULT_CHARACTER, DEFAULT_SKILLS, buildCompanionContext } from './src/companion';
 import { executeDeviceAction, describeDeviceAction } from './src/deviceActions';
@@ -96,6 +96,7 @@ export default function App() {
   const [savedMemories,setSavedMemories]=useState([]);
   const [memoryDraft,setMemoryDraft]=useState('');
   const [companionLoaded,setCompanionLoaded]=useState(false);
+  const [cloudProfileLoadedFor,setCloudProfileLoadedFor]=useState(null);
   const [voiceEnabled,setVoiceEnabled]=useState(true);
 
   useEffect(()=>{
@@ -127,7 +128,8 @@ export default function App() {
   },[]);
   useEffect(()=>{const t=setTimeout(()=>setScreen('home'),2300);return()=>clearTimeout(t);},[]);
   useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setAccount(data.session?.user||null));const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAccount(session?.user||null));return()=>subscription.unsubscribe();},[]);
-  useEffect(()=>{if(!account||!supabase)return;let alive=true;loadCloudChat().then(rows=>{if(alive&&rows.length)setMessages(rows);}).catch(e=>{if(alive)setLastError('Cloud history লোড হয়নি: '+(e.message||''));});return()=>{alive=false;};},[account?.id]);
+  useEffect(()=>{if(!account||!supabase){setCloudProfileLoadedFor(null);return;}let alive=true;setCloudProfileLoadedFor(null);(async()=>{try{const [chatRows,noteRows,memoryRows,profile]=await Promise.all([loadCloudChat(),loadCloudNotes(),loadCloudMemories(),loadCompanionSettings()]);if(!alive)return;if(chatRows.length)setMessages(chatRows);setNotes(noteRows);setSavedMemories(memoryRows);if(profile?.character)setCharacter({...DEFAULT_CHARACTER,...profile.character});if(Array.isArray(profile?.skills)&&profile.skills.length)setSkills(profile.skills);setCloudProfileLoadedFor(account.id);}catch(e){if(alive)setLastError('Cloud data লোড হয়নি: '+(e.message||''));}})();return()=>{alive=false;};},[account?.id]);
+  useEffect(()=>{if(account?.id&&cloudProfileLoadedFor===account.id&&companionLoaded)saveCompanionSettings(character,skills).catch(e=>setLastError('Character/Skills sync হয়নি: '+(e.message||'')));},[character,skills,account?.id,cloudProfileLoadedFor,companionLoaded]);
   useEffect(()=>{
     let alive=true;
     (async()=>{
@@ -226,13 +228,13 @@ export default function App() {
     Alert.alert(title,description,[{text:'এখন নয়',style:'cancel'},{text:'চালিয়ে যাও',onPress:async()=>{try{await executeDeviceAction(action);}catch(e){Alert.alert('কাজটি করা যায়নি',e.message||'ফোনে এই কাজটি সমর্থিত নয়।');}}}]);
   };
   const openAppShortcut=(name)=>confirmDeviceAction({type:'open_app',value:name},name+' খুলবে?');
-  const addNote=()=>{const title=noteTitle.trim();const content=noteBody.trim();if(!title&&!content)return;setNotes(old=>[{id:String(Date.now()),title:title||'নতুন নোট',content,createdAt:new Date().toISOString()},...old]);setNoteTitle('');setNoteBody('');};
-  const deleteNote=(id)=>Alert.alert('নোট মুছবে?','এই নোটটি মুছে যাবে।',[{text:'না',style:'cancel'},{text:'মুছে ফেলো',style:'destructive',onPress:()=>setNotes(old=>old.filter(n=>n.id!==id))}]);
-  const saveMemory=()=>{const value=memoryDraft.trim();if(!value)return;setSavedMemories(old=>[{id:String(Date.now()),text:value,createdAt:new Date().toISOString()},...old].slice(0,100));setMemoryDraft('');};
-  const deleteSavedMemory=(id)=>setSavedMemories(old=>old.filter(item=>item.id!==id));
+  const addNote=async()=>{const title=noteTitle.trim();const content=noteBody.trim();if(!title&&!content)return;const local={id:'local-'+Date.now(),title:title||'নতুন নোট',content,createdAt:new Date().toISOString()};setNotes(old=>[local,...old]);setNoteTitle('');setNoteBody('');if(account){try{const saved=await createCloudNote(local);setNotes(old=>old.map(item=>item.id===local.id?saved:item));}catch(e){setLastError('নোট Cloud-এ সংরক্ষণ হয়নি: '+(e.message||''));}}};
+  const deleteNote=(id)=>Alert.alert('নোট মুছবে?','এই নোটটি মুছে যাবে।',[{text:'না',style:'cancel'},{text:'মুছে ফেলো',style:'destructive',onPress:async()=>{setNotes(old=>old.filter(n=>n.id!==id));if(account&&!String(id).startsWith('local-'))try{await deleteCloudNote(id);}catch(e){setLastError('Cloud নোট মুছতে সমস্যা: '+(e.message||''));}}}]);
+  const saveMemory=async()=>{const value=memoryDraft.trim();if(!value)return;const local={id:'local-'+Date.now(),text:value,createdAt:new Date().toISOString()};setSavedMemories(old=>[local,...old].slice(0,100));setMemoryDraft('');if(account){try{const saved=await createCloudMemory(value);setSavedMemories(old=>old.map(item=>item.id===local.id?saved:item));}catch(e){setLastError('স্মৃতি Cloud-এ সংরক্ষণ হয়নি: '+(e.message||''));}}};
+  const deleteSavedMemory=async(id)=>{setSavedMemories(old=>old.filter(item=>item.id!==id));if(account&&!String(id).startsWith('local-'))try{await deleteCloudMemory(id);}catch(e){setLastError('Cloud স্মৃতি মুছতে সমস্যা: '+(e.message||''));}};
   const clearMemory=()=>Alert.alert('স্মৃতি মুছবে?','এই ফোনে সংরক্ষিত কথোপকথন মুছে যাবে।',[
     {text:'না',style:'cancel'},
-    {text:'মুছে ফেলো',style:'destructive',onPress:async()=>{const starter=[{from:'maya',text:'আমাদের নতুন গল্প শুরু হোক। আজ কেমন আছো?'}];setMessages(starter);await AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(starter));}}
+    {text:'মুছে ফেলো',style:'destructive',onPress:async()=>{const starter=[{from:'maya',text:'আমাদের নতুন গল্প শুরু হোক। আজ কেমন আছো?'}];setMessages(starter);setSavedMemories([]);await AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(starter));if(account){try{const ids=savedMemories.filter(item=>!String(item.id).startsWith('local-')).map(item=>item.id);await Promise.all(ids.map(deleteCloudMemory));}catch(e){setLastError('কিছু Cloud স্মৃতি মুছতে সমস্যা হয়েছে।');}}}}
   ]);
 
   if(screen==='intro')return <SafeAreaView style={s.safe}>
