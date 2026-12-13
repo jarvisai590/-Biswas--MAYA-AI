@@ -2,7 +2,7 @@
   "expo": {
     "name": "BISWAS MAYA AI",
     "slug": "biswas-maya-ai",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
@@ -24,10 +24,18 @@
     ],
     "android": {
       "package": "com.biswas.mayaai",
-      "versionCode": 4,
+      "versionCode": 5,
       "permissions": [
         "POST_NOTIFICATIONS",
         "VIBRATE"
+      ],
+      "intentFilters": [
+        {
+          "action": "android.intent.action.ASSIST",
+          "category": [
+            "android.intent.category.DEFAULT"
+          ]
+        }
       ],
       "adaptiveIcon": {
         "backgroundColor": "#07152d"
