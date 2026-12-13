@@ -3,44 +3,39 @@ const fs = require('fs');
 const path = require('path');
 
 function withMayaVoiceAssistant(config) {
+  const packageName = config.android && config.android.package;
+  if (!packageName) throw new Error('MAYA: android.package must be configured.');
   config = withAndroidManifest(config, (mod) => {
     const manifest = mod.modResults.manifest;
     const app = manifest.application && manifest.application[0];
     if (!app) throw new Error('MAYA: Android application manifest entry not found.');
     app.service = app.service || [];
-    const packageName = mod.modRequest.projectConfig.android.package;
-    const serviceName = '.' + 'MayaVoiceInteractionService';
-    const sessionName = '.' + 'MayaVoiceInteractionSessionService';
-    const addService = (name, meta) => {
-      const fullName = packageName + name;
-      app.service = app.service.filter((item) => item.$?.['android:name'] !== fullName && item.$?.['android:name'] !== name);
-      const item = {
+    const addService = (name, action, withMetadata) => {
+      app.service = app.service.filter((item) => item.$?.['android:name'] !== name && item.$?.['android:name'] !== packageName + name.replace(/^\./, '.'));
+      const service = {
         $: {
           'android:name': name,
           'android:permission': 'android.permission.BIND_VOICE_INTERACTION',
           'android:exported': 'true'
         },
-        'intent-filter': [{
-          action: [{ $: { 'android:name': meta } }]
-        }]
+        'intent-filter': [{ action: [{ $: { 'android:name': action } }] }]
       };
-      if (meta === 'android.service.voice.VoiceInteractionService') {
-        item['meta-data'] = [{
+      if (withMetadata) {
+        service['meta-data'] = [{
           $: {
             'android:name': 'android.voice_interaction',
             'android:resource': '@xml/maya_voice_interaction'
           }
         }];
       }
-      app.service.push(item);
+      app.service.push(service);
     };
-    addService(serviceName, 'android.service.voice.VoiceInteractionService');
-    addService(sessionName, 'android.service.voice.VoiceInteractionSessionService');
+    addService('.MayaVoiceInteractionService', 'android.service.voice.VoiceInteractionService', true);
+    addService('.MayaVoiceInteractionSessionService', 'android.service.voice.VoiceInteractionSessionService', false);
     return mod;
   });
 
   config = withDangerousMod(config, ['android', async (mod) => {
-    const packageName = mod.modRequest.projectConfig.android.package;
     const packagePath = packageName.split('.').join(path.sep);
     const javaDir = path.join(mod.modRequest.platformProjectRoot, 'app', 'src', 'main', 'java', packagePath);
     const resDir = path.join(mod.modRequest.platformProjectRoot, 'app', 'src', 'main', 'res', 'xml');
