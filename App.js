@@ -89,7 +89,8 @@ export default function App() {
   const [smsMessage,setSmsMessage]=useState('');
 
   useEffect(()=>{const t=setTimeout(()=>setScreen('home'),2300);return()=>clearTimeout(t);},[]);
-  useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setAccount(data.session?.user||null));const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAccount(session?.user||null));return()=>subscription.unsubscribe();},[]);\n  useEffect(()=>{if(!account||!supabase)return;let alive=true;loadCloudChat().then(rows=>{if(alive&&rows.length)setMessages(rows);}).catch(e=>{if(alive)setLastError('Cloud history লোড হয়নি: '+(e.message||''));});return()=>{alive=false;};},[account?.id]);
+  useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setAccount(data.session?.user||null));const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAccount(session?.user||null));return()=>subscription.unsubscribe();},[]);
+  useEffect(()=>{if(!account||!supabase)return;let alive=true;loadCloudChat().then(rows=>{if(alive&&rows.length)setMessages(rows);}).catch(e=>{if(alive)setLastError('Cloud history লোড হয়নি: '+(e.message||''));});return()=>{alive=false;};},[account?.id]);
   useEffect(()=>{
     let alive=true;
     (async()=>{
