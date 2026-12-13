@@ -67,6 +67,27 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --platform android --non-interactive
 
+      - name: Add Google-hosted Maven Central mirror
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/settings.gradle")
+          s = p.read_text()
+          start = s.find("pluginManagement {")
+          if start < 0:
+              raise SystemExit("pluginManagement block not found")
+          repo = s.find("repositories {", start)
+          if repo < 0:
+              raise SystemExit("pluginManagement repositories block not found")
+          insert = repo + len("repositories {")
+          mirror = '\\n        maven { url "https://maven-central.storage-download.googleapis.com/maven2" }'
+          if "maven-central.storage-download.googleapis.com" not in s:
+              s = s[:insert] + mirror + s[insert:]
+          p.write_text(s)
+          print("Configured Google-hosted Maven Central mirror")
+          PY
+
       - name: Build release APK (retry temporary Maven rate limits)
         working-directory: android
         shell: bash
