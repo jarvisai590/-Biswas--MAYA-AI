@@ -138,3 +138,10 @@ export async function saveCompanionSettings(character, skills) {
   if (error) throw error;
   return true;
 }
+
+export async function clearCloudChat() {
+  const client = requireClient();
+  const userId = await currentUserId();
+  const { error } = await client.from('conversations').delete().eq('user_id', userId);
+  if (error) throw error;
+}
