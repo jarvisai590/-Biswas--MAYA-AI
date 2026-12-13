@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
-import { cloudReady, supabase, signIn, signUp, signOut } from './src/cloud';
+import { cloudReady, supabase, signIn, signUp, signOut, syncChat } from './src/cloud';
 import { planTask } from './src/agent';
 
 const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.vercel.app').replace(/\/$/, '');
@@ -110,6 +110,7 @@ export default function App() {
       const data=await response.json();if(!response.ok)throw new Error(data.error||'সার্ভারে সমস্যা হয়েছে');
       const reply=data.reply||'একটু পরে আবার বলো।';
       setMessages(old=>[...old,{from:'maya',text:reply}].slice(-100));
+      if(account){try{await syncChat([{from:'you',text:clean},{from:'maya',text:reply}]);}catch(syncError){setLastError('Cloud sync হয়নি: '+(syncError.message||'আবার চেষ্টা করো'));}}
     }catch(e){
       setMessages(old=>[...old,{from:'maya',text:'এই মুহূর্তে সংযোগ হচ্ছে না। একটু পরে আবার চেষ্টা করি?'}].slice(-100));
       setLastError(e?.message||'সংযোগে সমস্যা হয়েছে');
