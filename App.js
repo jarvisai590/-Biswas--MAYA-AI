@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
-import { cloudReady, supabase, signIn, signUp, signOut, syncChat } from './src/cloud';
+import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat } from './src/cloud';
 import { planTask } from './src/agent';
 
 const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.vercel.app').replace(/\/$/, '');
@@ -82,7 +82,7 @@ export default function App() {
   const [agentBusy,setAgentBusy]=useState(false);
 
   useEffect(()=>{const t=setTimeout(()=>setScreen('home'),2300);return()=>clearTimeout(t);},[]);
-  useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setAccount(data.session?.user||null));const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAccount(session?.user||null));return()=>subscription.unsubscribe();},[]);
+  useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setAccount(data.session?.user||null));const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAccount(session?.user||null));return()=>subscription.unsubscribe();},[]);\n  useEffect(()=>{if(!account||!supabase)return;let alive=true;loadCloudChat().then(rows=>{if(alive&&rows.length)setMessages(rows);}).catch(e=>{if(alive)setLastError('Cloud history লোড হয়নি: '+(e.message||''));});return()=>{alive=false;};},[account?.id]);
   useEffect(()=>{
     let alive=true;
     (async()=>{
@@ -199,7 +199,7 @@ export default function App() {
 
   const memory=<ScrollView contentContainerStyle={s.pageContent}>
     <Header title="আমাদের স্মৃতি" sub="তোমার কথাগুলো এখানে থাকে" onBack={()=>setScreen('home')}/>
-    <View style={s.memoryHero}><View style={s.memoryIcon}><Text style={{fontSize:28,color:C.coral}}>♡</Text></View><Text style={s.memoryCount}>{messages.length}</Text><Text style={s.memoryLabel}>সংরক্ষিত কথোপকথন</Text><Text style={s.memoryInfo}>এই মুহূর্তে কথোপকথন তোমার ফোনেই রাখা হচ্ছে। Cloud sync এখনো চালু হয়নি।</Text></View>
+    <View style={s.memoryHero}><View style={s.memoryIcon}><Text style={{fontSize:28,color:C.coral}}>♡</Text></View><Text style={s.memoryCount}>{messages.length}</Text><Text style={s.memoryLabel}>সংরক্ষিত কথোপকথন</Text><Text style={s.memoryInfo}>লগইন ও Supabase সেটআপ থাকলে কথোপকথন Cloud-এ সংরক্ষিত ও পুনরায় লোড হয়।</Text></View>
     <Text style={s.sectionTitle}>তোমার নিয়ন্ত্রণ</Text>
     <View style={s.settingCard}><Text style={s.settingTitle}>স্মৃতি মুছে ফেলো</Text><Text style={s.settingSub}>এই ফোনে সংরক্ষিত সব চ্যাট মুছে যাবে।</Text><PrimaryButton title="সব স্মৃতি মুছে ফেলো" secondary onPress={clearMemory}/></View>
     <PrimaryButton title="কথোপকথন দেখো  ↗" onPress={()=>setScreen('chat')}/>
