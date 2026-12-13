@@ -12,6 +12,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Check serverless JavaScript syntax
@@ -26,3 +31,15 @@ jobs:
           node --check api/config.js
       - name: Export Android JavaScript bundle (no APK)
         run: npx expo export --platform android --output-dir /tmp/maya-android-export
+      - name: Generate native Android project (no APK)
+        run: npx expo prebuild --platform android --no-install
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          if [ -z "$SDKMANAGER" ]; then echo "sdkmanager not found"; exit 1; fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Verify Android resources and Kotlin (no APK)
+        working-directory: android
+        run: ./gradlew --no-daemon --max-workers=2 :app:processReleaseResources :app:compileReleaseKotlin
