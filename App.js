@@ -95,6 +95,7 @@ export default function App() {
   const [skills,setSkills]=useState(DEFAULT_SKILLS);
   const [savedMemories,setSavedMemories]=useState([]);
   const [memoryDraft,setMemoryDraft]=useState('');
+  const [companionLoaded,setCompanionLoaded]=useState(false);
   const [voiceEnabled,setVoiceEnabled]=useState(true);
 
   useEffect(()=>{
@@ -143,10 +144,10 @@ export default function App() {
   useEffect(()=>{if(loaded)AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(messages.slice(-100))).catch(()=>{});},[messages,loaded]);
   useEffect(()=>{AsyncStorage.getItem(NOTES_KEY).then(raw=>{if(raw){const parsed=JSON.parse(raw);if(Array.isArray(parsed))setNotes(parsed);}}).catch(()=>{});},[]);
   useEffect(()=>{AsyncStorage.setItem(NOTES_KEY,JSON.stringify(notes)).catch(()=>{});},[notes]);
-  useEffect(()=>{(async()=>{try{const raw=await AsyncStorage.getItem('@maya_character_v1');if(raw)setCharacter({...DEFAULT_CHARACTER,...JSON.parse(raw)});const sr=await AsyncStorage.getItem('@maya_skills_v1');if(sr)setSkills(JSON.parse(sr));const mr=await AsyncStorage.getItem('@maya_memories_v1');if(mr)setSavedMemories(JSON.parse(mr));}catch(e){setLastError('MAYA profile load হয়নি: '+(e.message||''));}})();},[]);
-  useEffect(()=>{AsyncStorage.setItem('@maya_character_v1',JSON.stringify(character)).catch(()=>{});},[character]);
-  useEffect(()=>{AsyncStorage.setItem('@maya_skills_v1',JSON.stringify(skills)).catch(()=>{});},[skills]);
-  useEffect(()=>{AsyncStorage.setItem('@maya_memories_v1',JSON.stringify(savedMemories.slice(0,100))).catch(()=>{});},[savedMemories]);
+  useEffect(()=>{(async()=>{try{const raw=await AsyncStorage.getItem('@maya_character_v1');if(raw)setCharacter({...DEFAULT_CHARACTER,...JSON.parse(raw)});const sr=await AsyncStorage.getItem('@maya_skills_v1');if(sr)setSkills(JSON.parse(sr));const mr=await AsyncStorage.getItem('@maya_memories_v1');if(mr)setSavedMemories(JSON.parse(mr));}catch(e){setLastError('MAYA profile load হয়নি: '+(e.message||''));}finally{setCompanionLoaded(true);}})();},[]);
+  useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_character_v1',JSON.stringify(character)).catch(()=>{});},[character,companionLoaded]);
+  useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_skills_v1',JSON.stringify(skills)).catch(()=>{});},[skills,companionLoaded]);
+  useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_memories_v1',JSON.stringify(savedMemories.slice(0,100))).catch(()=>{});},[savedMemories,companionLoaded]);
 
   const startVoiceInput=async()=>{
     try{
