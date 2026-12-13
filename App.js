@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  SafeAreaView, View, Text, TextInput, ScrollView, Pressable,
+  SafeAreaView, View, Text, TextInput, ScrollView, Pressable, Image, Linking,
   StyleSheet, StatusBar, KeyboardAvoidingView, Platform, Animated,
   Alert, ActivityIndicator
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
+import * as ImagePicker from 'expo-image-picker';
 import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat } from './src/cloud';
 import { planTask } from './src/agent';
+import { executeDeviceAction, describeDeviceAction } from './src/deviceActions';
 
 const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.vercel.app').replace(/\/$/, '');
 const STORAGE_KEY = '@biswas_maya_chat_v1';
@@ -80,6 +82,11 @@ export default function App() {
   const [agentTask,setAgentTask]=useState('');
   const [agentPlan,setAgentPlan]=useState(null);
   const [agentBusy,setAgentBusy]=useState(false);
+  const [visionBusy,setVisionBusy]=useState(false);
+  const [visionImage,setVisionImage]=useState(null);
+  const [visionResult,setVisionResult]=useState('');
+  const [phoneNumber,setPhoneNumber]=useState('');
+  const [smsMessage,setSmsMessage]=useState('');
 
   useEffect(()=>{const t=setTimeout(()=>setScreen('home'),2300);return()=>clearTimeout(t);},[]);
   useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setAccount(data.session?.user||null));const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAccount(session?.user||null));return()=>subscription.unsubscribe();},[]);\n  useEffect(()=>{if(!account||!supabase)return;let alive=true;loadCloudChat().then(rows=>{if(alive&&rows.length)setMessages(rows);}).catch(e=>{if(alive)setLastError('Cloud history লোড হয়নি: '+(e.message||''));});return()=>{alive=false;};},[account?.id]);
@@ -130,6 +137,33 @@ export default function App() {
   const disableReminder=async()=>{await Notifications.cancelAllScheduledNotificationsAsync();await AsyncStorage.setItem('@maya_daily_notification','no');setNotificationOn(false);Alert.alert('বন্ধ হয়েছে','দৈনিক reminder বন্ধ করা হয়েছে।');};
   const submitAuth=async(create)=>{if(authBusy)return;setAuthBusy(true);try{const result=create?await signUp(email.trim(),password,displayName.trim()):await signIn(email.trim(),password);if(result.error)throw result.error;if(create&&!result.data.session)Alert.alert('ইমেইল যাচাই','তোমার ইমেইলে verification link পাঠানো হয়েছে।');else{setAccount(result.data.user);setScreen('settings');Alert.alert('সফল','MAYA account-এ লগইন হয়েছে।');}}catch(e){Alert.alert('লগইন হয়নি',e.message||'আবার চেষ্টা করো।');}finally{setAuthBusy(false);}};
   const runAgent=async()=>{if(!agentTask.trim()||agentBusy)return;setAgentBusy(true);setAgentPlan(null);try{const result=await planTask(agentTask.trim());setAgentPlan({...result.plan,execution:result.execution});}catch(e){Alert.alert('Agent সমস্যা',e.message||'আবার চেষ্টা করো।');}finally{setAgentBusy(false);}};
+  const chooseVisionImage=async(source)=>{
+    try{
+      if(source==='camera'){
+        const permission=await ImagePicker.requestCameraPermissionsAsync();
+        if(!permission.granted){Alert.alert('ক্যামেরা অনুমতি প্রয়োজন','Android Settings থেকে MAYA-কে ক্যামেরা অনুমতি দাও।');return;}
+      }else{
+        const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if(!permission.granted){Alert.alert('ছবির অনুমতি প্রয়োজন','স্ক্রিনশট বাছাই করতে photo permission দাও।');return;}
+      }
+      const result=source==='camera'
+        ?await ImagePicker.launchCameraAsync({mediaTypes:['images'],base64:true,quality:0.65})
+        :await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],base64:true,quality:0.65});
+      if(result.canceled||!result.assets?.[0])return;
+      const asset=result.assets[0];
+      if(!asset.base64){Alert.alert('ছবি পড়া যায়নি','আবার ছবি বেছে নাও।');return;}
+      setVisionImage(asset.uri);setVisionResult('');setVisionBusy(true);
+      const response=await fetch(API_URL+'/api/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:asset.base64,mimeType:asset.mimeType||'image/jpeg',prompt:source==='camera'?'এই ছবিটি বাংলায় বিস্তারিত বর্ণনা করো। গুরুত্বপূর্ণ বস্তু, লেখা এবং দৃশ্যমান তথ্য বলো।':'এই স্ক্রিনশট/ছবিটি বাংলায় বিশ্লেষণ করো। দৃশ্যমান লেখা, অ্যাপের অবস্থা ও ব্যবহারকারীর পরবর্তী নিরাপদ পদক্ষেপ ব্যাখ্যা করো।'})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'ছবি বিশ্লেষণ করা যায়নি');
+      setVisionResult(data.answer||'কোনো বিশ্লেষণ পাওয়া যায়নি।');
+    }catch(e){Alert.alert('বিশ্লেষণ ব্যর্থ',e.message||'আবার চেষ্টা করো।');}
+    finally{setVisionBusy(false);}
+  };
+  const confirmDeviceAction=(action,title='ফোনে কাজ চালাবে?')=>{
+    const description=describeDeviceAction(action);
+    Alert.alert(title,description,[{text:'এখন নয়',style:'cancel'},{text:'চালিয়ে যাও',onPress:async()=>{try{await executeDeviceAction(action);}catch(e){Alert.alert('কাজটি করা যায়নি',e.message||'ফোনে এই কাজটি সমর্থিত নয়।');}}}]);
+  };
+  const openAppShortcut=(name)=>confirmDeviceAction({type:'open_app',value:name},name+' খুলবে?');
   const addNote=()=>{const title=noteTitle.trim();const content=noteBody.trim();if(!title&&!content)return;setNotes(old=>[{id:String(Date.now()),title:title||'নতুন নোট',content,createdAt:new Date().toISOString()},...old]);setNoteTitle('');setNoteBody('');};
   const deleteNote=(id)=>Alert.alert('নোট মুছবে?','এই নোটটি মুছে যাবে।',[{text:'না',style:'cancel'},{text:'মুছে ফেলো',style:'destructive',onPress:()=>setNotes(old=>old.filter(n=>n.id!==id))}]);
   const clearMemory=()=>Alert.alert('স্মৃতি মুছবে?','এই ফোনে সংরক্ষিত কথোপকথন মুছে যাবে।',[
@@ -168,6 +202,8 @@ export default function App() {
       <Pressable onPress={()=>setScreen('notes')} style={[s.featureCard,{backgroundColor:'#28243A'}]}><View style={[s.featureIcon,{backgroundColor:'#40375A'}]}><Text style={{color:C.lilac,fontSize:21}}>▤</Text></View><Text style={s.featureTitle}>আমার নোট</Text><Text style={s.featureSub}>ভাবনা ও পরিকল্পনা</Text><Text style={s.featureArrow}>↗</Text></Pressable>
       <Pressable onPress={()=>setScreen('memory')} style={[s.featureCard,{backgroundColor:'#342923'}]}><View style={[s.featureIcon,{backgroundColor:'#594033'}]}><Text style={{color:C.coral,fontSize:21}}>♡</Text></View><Text style={s.featureTitle}>আমাদের স্মৃতি</Text><Text style={s.featureSub}>তোমার কথার সংগ্রহ</Text><Text style={s.featureArrow}>↗</Text></Pressable>
       <Pressable onPress={()=>setScreen('agent')} style={[s.featureCard,{backgroundColor:'#202D3B'}]}><View style={[s.featureIcon,{backgroundColor:'#34485A'}]}><Text style={{color:'#A8D6F2',fontSize:21}}>⚙</Text></View><Text style={s.featureTitle}>Agent Mode</Text><Text style={s.featureSub}>কাজের পরিকল্পনা করো</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('vision')} style={[s.featureCard,{backgroundColor:'#1F2C39'}]}><View style={[s.featureIcon,{backgroundColor:'#30465A'}]}><Text style={{color:'#A8D6F2',fontSize:21}}>▧</Text></View><Text style={s.featureTitle}>ক্যামেরা ও স্ক্রিন</Text><Text style={s.featureSub}>ছবি/স্ক্রিনশট বিশ্লেষণ</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('tools')} style={[s.featureCard,{backgroundColor:'#302A25'}]}><View style={[s.featureIcon,{backgroundColor:'#594333'}]}><Text style={{color:C.coral,fontSize:21}}>⌁</Text></View><Text style={s.featureTitle}>ফোনের কাজ</Text><Text style={s.featureSub}>কল, SMS ও অ্যাপ খোলা</Text><Text style={s.featureArrow}>↗</Text></Pressable>
     </View>
     <View style={s.quoteCard}><Text style={s.quoteMark}>“</Text><Text style={s.quoteText}>কখনো কখনো শুধু একজন মন দিয়ে শুনলেই দিনটা সুন্দর হয়ে যায়।</Text><Text style={s.quoteBy}>— MAYA</Text></View>
   </ScrollView>;
@@ -195,7 +231,11 @@ export default function App() {
     {notes.length===0?<View style={s.settingCard}><Text style={s.settingSub}>এখনো কোনো নোট নেই। তোমার ভাবনা বা পরিকল্পনা এখানে লিখে রাখো।</Text></View>:notes.map(n=><View key={n.id} style={s.noteCard}><View style={{flex:1}}><Text style={s.settingTitle}>{n.title}</Text><Text style={s.settingSub}>{n.content}</Text><Text style={s.noteDate}>{new Date(n.createdAt).toLocaleDateString()}</Text></View><Pressable onPress={()=>deleteNote(n.id)}><Text style={{color:'#F2A59B',fontSize:12,fontWeight:'800'}}>মুছুন</Text></Pressable></View>)}
   </ScrollView>;
 
-  const agent=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="MAYA Agent" sub="কাজকে ধাপে ধাপে সাজাও" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>কী কাজ করতে হবে?</Text><TextInput value={agentTask} onChangeText={setAgentTask} multiline placeholder="যেমন: আগামীকালের কাজের তালিকা তৈরি করো" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:100,textAlignVertical:'top'}]}/><PrimaryButton title={agentBusy?'পরিকল্পনা হচ্ছে...':'পরিকল্পনা তৈরি করো'} onPress={runAgent} disabled={agentBusy||!agentTask.trim()}/><Text style={s.settingSub}>Agent এখন পরিকল্পনা তৈরি করে। ফোন বা ওয়েবে কোনো কাজ নিজে থেকে চালায় না।</Text></View>{agentPlan?<View style={s.settingCard}><Text style={s.settingTitle}>{agentPlan.summary||'কাজের পরিকল্পনা'}</Text>{(agentPlan.steps||[]).map((step,i)=><View key={String(i)} style={{paddingVertical:10,borderBottomWidth:1,borderBottomColor:C.line}}><Text style={s.settingTitle}>{i+1}. {step.title||step.action||step.description}</Text><Text style={s.settingSub}>{step.description||step.detail||''}</Text>{step.requires_confirmation?<Text style={{color:C.coral,fontSize:11,marginTop:4}}>অনুমতি/নিশ্চিতকরণ প্রয়োজন</Text>:null}</View>)}<Text style={s.settingSub}>Execution: {agentPlan.execution||'not_started'} · বাস্তব কাজ শুরু হয়নি।</Text></View>:null}</ScrollView>;
+  const agent=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="MAYA Agent" sub="কাজকে ধাপে ধাপে সাজাও" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>কী কাজ করতে হবে?</Text><TextInput value={agentTask} onChangeText={setAgentTask} multiline placeholder="যেমন: আগামীকালের কাজের তালিকা তৈরি করো" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:100,textAlignVertical:'top'}]}/><PrimaryButton title={agentBusy?'পরিকল্পনা হচ্ছে...':'পরিকল্পনা তৈরি করো'} onPress={runAgent} disabled={agentBusy||!agentTask.trim()}/><Text style={s.settingSub}>Agent এখন পরিকল্পনা তৈরি করে। ফোন বা ওয়েবে কোনো কাজ নিজে থেকে চালায় না।</Text></View>{agentPlan?<View style={s.settingCard}><Text style={s.settingTitle}>{agentPlan.summary||'কাজের পরিকল্পনা'}</Text>{(agentPlan.steps||[]).map((step,i)=><View key={String(i)} style={{paddingVertical:10,borderBottomWidth:1,borderBottomColor:C.line}}><Text style={s.settingTitle}>{i+1}. {step.title||step.action||step.description}</Text><Text style={s.settingSub}>{step.description||step.detail||''}</Text>{step.requires_confirmation?<Text style={{color:C.coral,fontSize:11,marginTop:4}}>তোমার অনুমতি প্রয়োজন</Text>:null}{step.kind==='device_action'&&step.action&&step.action.type!=='none'?<><Text style={s.settingSub}>{describeDeviceAction(step.action)}</Text><PrimaryButton small title="নিশ্চিত করে চালাও" onPress={()=>confirmDeviceAction(step.action,'MAYA Agent-এর অনুমতি')}</PrimaryButton></>:null}</View>)}<Text style={s.settingSub}>Execution: {agentPlan.execution||'not_started'} · বাস্তব কাজ শুরু হয়নি।</Text></View>:null}</ScrollView>;
+
+  const vision=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="ক্যামেরা ও স্ক্রিন" sub="ছবি বা স্ক্রিনশট বেছে বিশ্লেষণ করো" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>ছবি তুলো অথবা স্ক্রিনশট বেছে নাও</Text><Text style={s.settingSub}>ক্যামেরা দিয়ে নতুন ছবি তুলতে পারো, অথবা Gallery থেকে আগে নেওয়া স্ক্রিনশট বেছে নিতে পারো। বিশ্লেষণের আগে ছবিটি Gemini সার্ভারে পাঠানো হবে।</Text><PrimaryButton title="ক্যামেরা খুলে ছবি তোলো" onPress={()=>chooseVisionImage('camera')}/><PrimaryButton title="Gallery থেকে ছবি/স্ক্রিনশট বেছে নাও" secondary onPress={()=>chooseVisionImage('gallery')}/>{visionBusy?<View style={{padding:16,alignItems:'center'}}><ActivityIndicator color={C.mint}/><Text style={s.settingSub}>MAYA ছবিটি বিশ্লেষণ করছে...</Text></View>:null}{visionImage?<Image source={{uri:visionImage}} style={{width:'100%',height:210,borderRadius:14,resizeMode:'contain',backgroundColor:C.bg}}/>:null}{visionResult?<View style={{padding:14,backgroundColor:C.surface2,borderRadius:14}}><Text style={s.settingTitle}>MAYA-র বিশ্লেষণ</Text><Text style={s.bubbleText}>{visionResult}</Text></View>:null}</View><View style={s.settingCard}><Text style={s.settingTitle}>Live screen access</Text><Text style={s.settingSub}>এই সংস্করণে অন্য অ্যাপের স্ক্রিন স্বয়ংক্রিয়ভাবে বা গোপনে দেখা হয় না। Android-এর নিরাপদ সীমার কারণে তুমি নিজে স্ক্রিনশট নিয়ে Gallery থেকে দিলে MAYA সেটি বিশ্লেষণ করবে।</Text></View></ScrollView>;
+
+  const toolsScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="ফোনের কাজ" sub="প্রতিটি কাজের আগে তোমার অনুমতি লাগবে" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>ফোন নম্বর</Text><TextInput value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" placeholder="+8801XXXXXXXXX" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title="ডায়ালারে নম্বর খোলো" onPress={()=>confirmDeviceAction({type:'dial',value:phoneNumber},'ডায়ালার খুলবে?')}/><Text style={s.settingSub}>এটি শুধু Android dialer খুলবে। কল করতে হলে dialer-এ নিজে Call চাপবে।</Text><Text style={s.settingTitle}>SMS বার্তা</Text><TextInput value={smsMessage} onChangeText={setSmsMessage} multiline placeholder="যে বার্তা পাঠাতে চাও..." placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:76,textAlignVertical:'top'}]}/><PrimaryButton title="SMS composer খোলো" secondary onPress={()=>confirmDeviceAction({type:'sms',value:phoneNumber,message:smsMessage},'SMS তৈরি করবে?')}/><Text style={s.settingSub}>SMS অ্যাপে বার্তা বসবে; পাঠানোর আগে নিজে দেখে Send চাপবে।</Text></View><View style={s.settingCard}><Text style={s.settingTitle}>অ্যাপ ও সার্ভিস খোলো</Text><Text style={s.settingSub}>ইনস্টল করা থাকলে সংশ্লিষ্ট অ্যাপ খুলতে পারে, নইলে ওয়েবসাইট খুলবে।</Text><View style={{gap:8}}>{['youtube','whatsapp','maps','chrome','facebook','gmail'].map(name=><PrimaryButton key={name} small secondary title={name[0].toUpperCase()+name.slice(1)} onPress={()=>openAppShortcut(name)}/>)}</View></View><View style={s.settingCard}><Text style={s.settingTitle}>নিরাপত্তা</Text><Text style={s.settingSub}>MAYA নীরবে কল করে না, SMS পাঠায় না, এবং তোমার অনুমতি ছাড়া অ্যাপ খোলে না। এই ফিচারগুলো Android-এর নিজস্ব dialer/SMS composer ও HTTPS app links ব্যবহার করে।</Text></View></ScrollView>;
 
   const memory=<ScrollView contentContainerStyle={s.pageContent}>
     <Header title="আমাদের স্মৃতি" sub="তোমার কথাগুলো এখানে থাকে" onBack={()=>setScreen('home')}/>
@@ -218,7 +258,7 @@ export default function App() {
 
   return <SafeAreaView style={s.safe}>
     <StatusBar barStyle="light-content" backgroundColor={C.bg}/>
-    <View style={s.appBody}>{screen==='chat'?chat:screen==='notes'?notesScreen:screen==='memory'?memory:screen==='settings'?settings:screen==='agent'?agent:home}</View>
+    <View style={s.appBody}>{screen==='chat'?chat:screen==='notes'?notesScreen:screen==='memory'?memory:screen==='settings'?settings:screen==='agent'?agent:screen==='vision'?vision:screen==='tools'?toolsScreen:home}</View>
     {screen!=='chat'?<View style={s.tabBar}>
       <Tab icon="⌂" label="হোম" active={screen==='home'} onPress={()=>setScreen('home')}/>
       <Tab icon="✧" label="চ্যাট" active={screen==='chat'} onPress={()=>setScreen('chat')}/>
