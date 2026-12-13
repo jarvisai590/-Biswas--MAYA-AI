@@ -11,6 +11,7 @@ import { Audio } from 'expo-av';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat } from './src/cloud';
 import { planTask } from './src/agent';
+import { DEFAULT_CHARACTER, DEFAULT_SKILLS, buildCompanionContext } from './src/companion';
 import { executeDeviceAction, describeDeviceAction } from './src/deviceActions';
 
 const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.vercel.app').replace(/\/$/, '');
@@ -90,6 +91,10 @@ export default function App() {
   const [phoneNumber,setPhoneNumber]=useState('');
   const [smsMessage,setSmsMessage]=useState('');
   const [listening,setListening]=useState(false);
+  const [character,setCharacter]=useState(DEFAULT_CHARACTER);
+  const [skills,setSkills]=useState(DEFAULT_SKILLS);
+  const [savedMemories,setSavedMemories]=useState([]);
+  const [memoryDraft,setMemoryDraft]=useState('');
   const [voiceEnabled,setVoiceEnabled]=useState(true);
 
   useEffect(()=>{
@@ -138,6 +143,10 @@ export default function App() {
   useEffect(()=>{if(loaded)AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(messages.slice(-100))).catch(()=>{});},[messages,loaded]);
   useEffect(()=>{AsyncStorage.getItem(NOTES_KEY).then(raw=>{if(raw){const parsed=JSON.parse(raw);if(Array.isArray(parsed))setNotes(parsed);}}).catch(()=>{});},[]);
   useEffect(()=>{AsyncStorage.setItem(NOTES_KEY,JSON.stringify(notes)).catch(()=>{});},[notes]);
+  useEffect(()=>{(async()=>{try{const raw=await AsyncStorage.getItem('@maya_character_v1');if(raw)setCharacter({...DEFAULT_CHARACTER,...JSON.parse(raw)});const sr=await AsyncStorage.getItem('@maya_skills_v1');if(sr)setSkills(JSON.parse(sr));const mr=await AsyncStorage.getItem('@maya_memories_v1');if(mr)setSavedMemories(JSON.parse(mr));}catch(e){setLastError('MAYA profile load হয়নি: '+(e.message||''));}})();},[]);
+  useEffect(()=>{AsyncStorage.setItem('@maya_character_v1',JSON.stringify(character)).catch(()=>{});},[character]);
+  useEffect(()=>{AsyncStorage.setItem('@maya_skills_v1',JSON.stringify(skills)).catch(()=>{});},[skills]);
+  useEffect(()=>{AsyncStorage.setItem('@maya_memories_v1',JSON.stringify(savedMemories.slice(0,100))).catch(()=>{});},[savedMemories]);
 
   const startVoiceInput=async()=>{
     try{
@@ -164,7 +173,7 @@ export default function App() {
     setMessages(next);setMessage('');setBusy(true);setLastError('');
     try{
       const history=next.slice(-20).map(m=>({role:m.from==='maya'?'model':'user',text:m.text}));
-      const response=await fetch(API_URL+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})});
+      const response=await fetch(API_URL+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history,companion:buildCompanionContext(character,skills,savedMemories)})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'সার্ভারে সমস্যা হয়েছে');
       const reply=data.reply||'একটু পরে আবার বলো।';
       setMessages(old=>[...old,{from:'maya',text:reply}].slice(-100));
@@ -218,6 +227,8 @@ export default function App() {
   const openAppShortcut=(name)=>confirmDeviceAction({type:'open_app',value:name},name+' খুলবে?');
   const addNote=()=>{const title=noteTitle.trim();const content=noteBody.trim();if(!title&&!content)return;setNotes(old=>[{id:String(Date.now()),title:title||'নতুন নোট',content,createdAt:new Date().toISOString()},...old]);setNoteTitle('');setNoteBody('');};
   const deleteNote=(id)=>Alert.alert('নোট মুছবে?','এই নোটটি মুছে যাবে।',[{text:'না',style:'cancel'},{text:'মুছে ফেলো',style:'destructive',onPress:()=>setNotes(old=>old.filter(n=>n.id!==id))}]);
+  const saveMemory=()=>{const value=memoryDraft.trim();if(!value)return;setSavedMemories(old=>[{id:String(Date.now()),text:value,createdAt:new Date().toISOString()},...old].slice(0,100));setMemoryDraft('');};
+  const deleteSavedMemory=(id)=>setSavedMemories(old=>old.filter(item=>item.id!==id));
   const clearMemory=()=>Alert.alert('স্মৃতি মুছবে?','এই ফোনে সংরক্ষিত কথোপকথন মুছে যাবে।',[
     {text:'না',style:'cancel'},
     {text:'মুছে ফেলো',style:'destructive',onPress:async()=>{const starter=[{from:'maya',text:'আমাদের নতুন গল্প শুরু হোক। আজ কেমন আছো?'}];setMessages(starter);await AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(starter));}}
@@ -256,6 +267,9 @@ export default function App() {
       <Pressable onPress={()=>setScreen('agent')} style={[s.featureCard,{backgroundColor:'#202D3B'}]}><View style={[s.featureIcon,{backgroundColor:'#34485A'}]}><Text style={{color:'#A8D6F2',fontSize:21}}>⚙</Text></View><Text style={s.featureTitle}>Agent Mode</Text><Text style={s.featureSub}>কাজের পরিকল্পনা করো</Text><Text style={s.featureArrow}>↗</Text></Pressable>
       <Pressable onPress={()=>setScreen('vision')} style={[s.featureCard,{backgroundColor:'#1F2C39'}]}><View style={[s.featureIcon,{backgroundColor:'#30465A'}]}><Text style={{color:'#A8D6F2',fontSize:21}}>▧</Text></View><Text style={s.featureTitle}>ক্যামেরা ও স্ক্রিন</Text><Text style={s.featureSub}>ছবি/স্ক্রিনশট বিশ্লেষণ</Text><Text style={s.featureArrow}>↗</Text></Pressable>
       <Pressable onPress={()=>setScreen('tools')} style={[s.featureCard,{backgroundColor:'#302A25'}]}><View style={[s.featureIcon,{backgroundColor:'#594333'}]}><Text style={{color:C.coral,fontSize:21}}>⌁</Text></View><Text style={s.featureTitle}>ফোনের কাজ</Text><Text style={s.featureSub}>কল, SMS ও অ্যাপ খোলা</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('character')} style={[s.featureCard,{backgroundColor:'#2B263A'}]}><View style={[s.featureIcon,{backgroundColor:'#453B5D'}]}><Text style={{color:C.lilac,fontSize:21}}>✦</Text></View><Text style={s.featureTitle}>Character</Text><Text style={s.featureSub}>MAYA-র ব্যক্তিত্ব সাজাও</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('skills')} style={[s.featureCard,{backgroundColor:'#1F3031'}]}><View style={[s.featureIcon,{backgroundColor:'#2D4D48'}]}><Text style={{color:C.mint,fontSize:21}}>⌘</Text></View><Text style={s.featureTitle}>Skills</Text><Text style={s.featureSub}>কাজের ক্ষমতা চালু/বন্ধ</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('world')} style={[s.featureCard,{backgroundColor:'#302B24'}]}><View style={[s.featureIcon,{backgroundColor:'#594A32'}]}><Text style={{color:C.coral,fontSize:21}}>☼</Text></View><Text style={s.featureTitle}>Your World</Text><Text style={s.featureSub}>আজকের নোট ও রিমাইন্ডার</Text><Text style={s.featureArrow}>↗</Text></Pressable>
     </View>
     <View style={s.quoteCard}><Text style={s.quoteMark}>“</Text><Text style={s.quoteText}>কখনো কখনো শুধু একজন মন দিয়ে শুনলেই দিনটা সুন্দর হয়ে যায়।</Text><Text style={s.quoteBy}>— MAYA</Text></View>
   </ScrollView>;
@@ -292,10 +306,19 @@ export default function App() {
   const memory=<ScrollView contentContainerStyle={s.pageContent}>
     <Header title="আমাদের স্মৃতি" sub="তোমার কথাগুলো এখানে থাকে" onBack={()=>setScreen('home')}/>
     <View style={s.memoryHero}><View style={s.memoryIcon}><Text style={{fontSize:28,color:C.coral}}>♡</Text></View><Text style={s.memoryCount}>{messages.length}</Text><Text style={s.memoryLabel}>সংরক্ষিত কথোপকথন</Text><Text style={s.memoryInfo}>লগইন ও Supabase সেটআপ থাকলে কথোপকথন Cloud-এ সংরক্ষিত ও পুনরায় লোড হয়।</Text></View>
+    <View style={s.settingCard}><Text style={s.settingTitle}>MAYA-কে মনে রাখতে বলো</Text><TextInput value={memoryDraft} onChangeText={setMemoryDraft} placeholder="যেমন: আমার পছন্দের ভাষা বাংলা" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title="স্মৃতিতে সংরক্ষণ করো" onPress={saveMemory} disabled={!memoryDraft.trim()}/><Text style={s.settingSub}>এগুলো তোমার দেওয়া তথ্য। যেকোনো সময় আলাদা করে মুছতে পারবে।</Text></View>
+    <Text style={s.sectionTitle}>দীর্ঘমেয়াদি স্মৃতি ({savedMemories.length})</Text>
+    {savedMemories.length===0?<View style={s.settingCard}><Text style={s.settingSub}>এখনো আলাদা কোনো স্মৃতি যোগ করা হয়নি।</Text></View>:savedMemories.map(item=><View key={item.id} style={s.noteCard}><View style={{flex:1}}><Text style={s.settingSub}>{item.text}</Text><Text style={s.noteDate}>{new Date(item.createdAt).toLocaleDateString()}</Text></View><Pressable onPress={()=>deleteSavedMemory(item.id)}><Text style={{color:'#F2A59B',fontSize:12,fontWeight:'800'}}>মুছুন</Text></Pressable></View>)}
     <Text style={s.sectionTitle}>তোমার নিয়ন্ত্রণ</Text>
     <View style={s.settingCard}><Text style={s.settingTitle}>স্মৃতি মুছে ফেলো</Text><Text style={s.settingSub}>এই ফোনে সংরক্ষিত সব চ্যাট মুছে যাবে।</Text><PrimaryButton title="সব স্মৃতি মুছে ফেলো" secondary onPress={clearMemory}/></View>
     <PrimaryButton title="কথোপকথন দেখো  ↗" onPress={()=>setScreen('chat')}/>
   </ScrollView>;
+
+  const characterScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="MAYA Character" sub="নিজের পছন্দমতো ব্যক্তিত্ব সাজাও" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>চরিত্রের নাম</Text><TextInput value={character.name} onChangeText={name=>setCharacter(old=>({...old,name}))} placeholder="MAYA" placeholderTextColor={C.muted} style={s.noteInput}/><Text style={s.settingTitle}>কথার ধরন</Text><TextInput value={character.tone} onChangeText={tone=>setCharacter(old=>({...old,tone}))} placeholder="স্নেহশীল, স্বাভাবিক, বন্ধুত্বপূর্ণ" placeholderTextColor={C.muted} style={s.noteInput}/><Text style={s.settingTitle}>বিশেষ নির্দেশনা</Text><TextInput value={character.instructions} onChangeText={instructions=>setCharacter(old=>({...old,instructions}))} multiline placeholder="MAYA কীভাবে কথা বলবে?" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:90,textAlignVertical:'top'}]}/><Text style={s.settingSub}>পরিবর্তনগুলো ফোনে সংরক্ষিত হবে এবং পরের চ্যাটে ব্যবহার হবে।</Text></View></ScrollView>;
+
+  const skillsScreen=<ScrollView contentContainerStyle={s.pageContent}><Header title="MAYA Skills" sub="কোন কাজের ক্ষমতা চালু থাকবে বেছে নাও" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>দক্ষতা নিয়ন্ত্রণ</Text>{skills.map(skill=><Pressable key={skill.id} onPress={()=>setSkills(old=>old.map(item=>item.id===skill.id?{...item,enabled:!item.enabled}:item))} style={{paddingVertical:13,borderBottomWidth:1,borderBottomColor:C.line,flexDirection:'row',alignItems:'center',gap:12}}><View style={{flex:1}}><Text style={s.settingTitle}>{skill.name}</Text><Text style={s.settingSub}>{skill.description}</Text></View><View style={{width:44,height:25,borderRadius:14,backgroundColor:skill.enabled?C.mint:C.surface2,justifyContent:'center',padding:3,alignItems:skill.enabled?'flex-end':'flex-start'}}><View style={{width:19,height:19,borderRadius:10,backgroundColor:skill.enabled?'#17372F':C.muted}}/></View></Pressable>)}<Text style={s.settingSub}>এখানে বন্ধ করা দক্ষতা chat context-এ পাঠানো হবে না। ফোনে কোনো কাজের আগে আলাদা অনুমতি প্রয়োজন থাকবে।</Text></View></ScrollView>;
+
+  const worldScreen=<ScrollView contentContainerStyle={s.pageContent}><Header title="Your World" sub="তোমার দিনের ছোট্ট ড্যাশবোর্ড" onBack={()=>setScreen('home')}/><View style={s.heroCard}><Text style={s.heroTiny}>TODAY IN YOUR WORLD</Text><Text style={s.heroTitle}>{new Date().toLocaleDateString('bn-BD',{weekday:'long'})}</Text><Text style={s.heroCopy}>{new Date().toLocaleDateString('bn-BD',{day:'numeric',month:'long',year:'numeric'})}</Text><Text style={s.settingSub}>তোমার নোট: {notes.length}টি · সংরক্ষিত স্মৃতি: {savedMemories.length}টি</Text></View><View style={s.settingCard}><Text style={s.settingTitle}>দৈনিক যত্নের রিমাইন্ডার</Text><Text style={s.settingSub}>সকাল ৯টার স্থানীয় notification</Text><PrimaryButton title={notificationOn?'Reminder বন্ধ করো':'Reminder চালু করো'} secondary onPress={notificationOn?disableReminder:enableReminder}/></View><View style={s.settingCard}><Text style={s.settingTitle}>দ্রুত যাও</Text><PrimaryButton title="আমার নোট দেখো" onPress={()=>setScreen('notes')}/><PrimaryButton title="আমাদের স্মৃতি দেখো" secondary onPress={()=>setScreen('memory')}/><PrimaryButton title="MAYA-র সঙ্গে কথা বলো" secondary onPress={()=>setScreen('chat')}/></View></ScrollView>;
 
   const settings=<ScrollView contentContainerStyle={s.pageContent}>
     <Header title="সেটিংস" sub="Maya-কে নিজের মতো রাখো" onBack={()=>setScreen('home')}/>
@@ -310,7 +333,7 @@ export default function App() {
 
   return <SafeAreaView style={s.safe}>
     <StatusBar barStyle="light-content" backgroundColor={C.bg}/>
-    <View style={s.appBody}>{screen==='chat'?chat:screen==='notes'?notesScreen:screen==='memory'?memory:screen==='settings'?settings:screen==='agent'?agent:screen==='vision'?vision:screen==='tools'?toolsScreen:home}</View>
+    <View style={s.appBody}>{screen==='chat'?chat:screen==='notes'?notesScreen:screen==='memory'?memory:screen==='settings'?settings:screen==='agent'?agent:screen==='vision'?vision:screen==='tools'?toolsScreen:screen==='character'?characterScreen:screen==='skills'?skillsScreen:screen==='world'?worldScreen:home}</View>
     {screen!=='chat'?<View style={s.tabBar}>
       <Tab icon="⌂" label="হোম" active={screen==='home'} onPress={()=>setScreen('home')}/>
       <Tab icon="✧" label="চ্যাট" active={screen==='chat'} onPress={()=>setScreen('chat')}/>
