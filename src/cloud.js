@@ -52,3 +52,14 @@ export async function syncChat(messages) {
   }
   return true;
 }
+
+export async function loadCloudChat() {
+  if (!supabase) return [];
+  const { data: conversations, error: conversationError } = await supabase.from('conversations').select('id').order('updated_at',{ascending:false}).limit(1);
+  if (conversationError) throw conversationError;
+  const id = conversations?.[0]?.id;
+  if (!id) return [];
+  const { data, error } = await supabase.from('messages').select('role,content,created_at').eq('conversation_id',id).order('created_at',{ascending:true}).limit(100);
+  if (error) throw error;
+  return (data || []).map(row => ({ from: row.role === 'user' ? 'you' : 'maya', text: row.content }));
+}
