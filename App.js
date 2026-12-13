@@ -5,12 +5,11 @@ import {
   Alert, ActivityIndicator
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Speech from 'expo-speech';
 import * as Notifications from 'expo-notifications';
-import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
 const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.vercel.app').replace(/\/$/, '');
 const STORAGE_KEY = '@biswas_maya_chat_v1';
+const NOTES_KEY = '@biswas_maya_notes_v1';
 const C = { bg:'#080B13', surface:'#111722', surface2:'#182230', line:'#273342', text:'#F5F7FA', muted:'#94A2B4', mint:'#A6F0D5', mintDark:'#193D36', lilac:'#C7B8FF', coral:'#F2B6A0', green:'#73D6A7' };
 
 Notifications.setNotificationHandler({
@@ -65,10 +64,12 @@ export default function App() {
   const [message,setMessage]=useState('');
   const [messages,setMessages]=useState([{from:'maya',text:'হ্যালো! আমি Maya। তোমার কথা শুনতে আর পাশে থাকতে এসেছি। আজ কেমন আছো?'}]);
   const [busy,setBusy]=useState(false);
-  const [listening,setListening]=useState(false);
   const [notificationOn,setNotificationOn]=useState(false);
   const [loaded,setLoaded]=useState(false);
   const [lastError,setLastError]=useState('');
+  const [notes,setNotes]=useState([]);
+  const [noteTitle,setNoteTitle]=useState('');
+  const [noteBody,setNoteBody]=useState('');
 
   useEffect(()=>{const t=setTimeout(()=>setScreen('home'),2300);return()=>clearTimeout(t);},[]);
   useEffect(()=>{
@@ -85,13 +86,9 @@ export default function App() {
     return()=>{alive=false;};
   },[]);
   useEffect(()=>{if(loaded)AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(messages.slice(-100))).catch(()=>{});},[messages,loaded]);
+  useEffect(()=>{AsyncStorage.getItem(NOTES_KEY).then(raw=>{if(raw){const parsed=JSON.parse(raw);if(Array.isArray(parsed))setNotes(parsed);}}).catch(()=>{});},[]);
+  useEffect(()=>{AsyncStorage.setItem(NOTES_KEY,JSON.stringify(notes)).catch(()=>{});},[notes]);
 
-  useSpeechRecognitionEvent('start',()=>{setListening(true);setLastError('');});
-  useSpeechRecognitionEvent('end',()=>setListening(false));
-  useSpeechRecognitionEvent('error',e=>{setListening(false);setLastError(String(e?.message||e?.error||'মাইক্রোফোন চালু করা যায়নি।'));});
-  useSpeechRecognitionEvent('result',e=>{const r=e?.results?.[e.resultIndex??0];const t=r?.[0]?.transcript;if(t)setMessage(String(t));});
-
-  const speak=(text)=>{Speech.stop();Speech.speak(text,{language:'bn-BD',rate:.94,pitch:1.02});};
   const send=async(overrideText)=>{
     const clean=String(overrideText??message).trim();if(!clean||busy)return;
     const next=[...messages,{from:'you',text:clean}].slice(-30);
@@ -102,21 +99,11 @@ export default function App() {
       const data=await response.json();if(!response.ok)throw new Error(data.error||'সার্ভারে সমস্যা হয়েছে');
       const reply=data.reply||'একটু পরে আবার বলো।';
       setMessages(old=>[...old,{from:'maya',text:reply}].slice(-100));
-      if(screen==='voice')speak(reply);
     }catch(e){
       setMessages(old=>[...old,{from:'maya',text:'এই মুহূর্তে সংযোগ হচ্ছে না। একটু পরে আবার চেষ্টা করি?'}].slice(-100));
       setLastError(e?.message||'সংযোগে সমস্যা হয়েছে');
     }finally{setBusy(false);}
   };
-  const startListening=async()=>{
-    try{
-      const p=await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      if(!p.granted){Alert.alert('মাইক্রোফোন অনুমতি','Maya-র সঙ্গে কথা বলতে মাইক্রোফোন ব্যবহারের অনুমতি দিন।');return;}
-      if(!ExpoSpeechRecognitionModule.isRecognitionAvailable()){Alert.alert('Voice service পাওয়া যায়নি','ফোনে Google Speech Recognition চালু বা ইনস্টল করুন।');return;}
-      Speech.stop();ExpoSpeechRecognitionModule.start({lang:'bn-BD',interimResults:true,continuous:false,maxAlternatives:1});
-    }catch(e){setLastError(e?.message||'Voice চালু করা যায়নি');}
-  };
-  const stopListening=()=>{try{ExpoSpeechRecognitionModule.stop();}catch(e){setListening(false);}};
   const enableReminder=async()=>{
     try{
       let status=(await Notifications.getPermissionsAsync()).status;
@@ -129,6 +116,8 @@ export default function App() {
     }catch(e){Alert.alert('সমস্যা হয়েছে',e?.message||'Reminder সেট করা যায়নি।');}
   };
   const disableReminder=async()=>{await Notifications.cancelAllScheduledNotificationsAsync();await AsyncStorage.setItem('@maya_daily_notification','no');setNotificationOn(false);Alert.alert('বন্ধ হয়েছে','দৈনিক reminder বন্ধ করা হয়েছে।');};
+  const addNote=()=>{const title=noteTitle.trim();const content=noteBody.trim();if(!title&&!content)return;setNotes(old=>[{id:String(Date.now()),title:title||'নতুন নোট',content,createdAt:new Date().toISOString()},...old]);setNoteTitle('');setNoteBody('');};
+  const deleteNote=(id)=>Alert.alert('নোট মুছবে?','এই নোটটি মুছে যাবে।',[{text:'না',style:'cancel'},{text:'মুছে ফেলো',style:'destructive',onPress:()=>setNotes(old=>old.filter(n=>n.id!==id))}]);
   const clearMemory=()=>Alert.alert('স্মৃতি মুছবে?','এই ফোনে সংরক্ষিত কথোপকথন মুছে যাবে।',[
     {text:'না',style:'cancel'},
     {text:'মুছে ফেলো',style:'destructive',onPress:async()=>{const starter=[{from:'maya',text:'আমাদের নতুন গল্প শুরু হোক। আজ কেমন আছো?'}];setMessages(starter);await AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(starter));}}
@@ -162,7 +151,7 @@ export default function App() {
     <View style={s.sectionRow}><Text style={s.sectionTitle}>তোমার জন্য</Text><Text style={s.sectionHint}>EXPLORE</Text></View>
     <View style={s.featureGrid}>
       <Pressable onPress={()=>setScreen('chat')} style={[s.featureCard,{backgroundColor:'#182B2A'}]}><View style={[s.featureIcon,{backgroundColor:'#254B43'}]}><Text style={{color:C.mint,fontSize:21}}>✧</Text></View><Text style={s.featureTitle}>কথা বলি</Text><Text style={s.featureSub}>AI-এর সঙ্গে আড্ডা</Text><Text style={s.featureArrow}>↗</Text></Pressable>
-      <Pressable onPress={()=>setScreen('voice')} style={[s.featureCard,{backgroundColor:'#28243A'}]}><View style={[s.featureIcon,{backgroundColor:'#40375A'}]}><Text style={{color:C.lilac,fontSize:21}}>◉</Text></View><Text style={s.featureTitle}>ভয়েস</Text><Text style={s.featureSub}>কথা বলো, শুনে নাও</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('notes')} style={[s.featureCard,{backgroundColor:'#28243A'}]}><View style={[s.featureIcon,{backgroundColor:'#40375A'}]}><Text style={{color:C.lilac,fontSize:21}}>▤</Text></View><Text style={s.featureTitle}>আমার নোট</Text><Text style={s.featureSub}>ভাবনা ও পরিকল্পনা</Text><Text style={s.featureArrow}>↗</Text></Pressable>
       <Pressable onPress={()=>setScreen('memory')} style={[s.featureCard,{backgroundColor:'#342923'}]}><View style={[s.featureIcon,{backgroundColor:'#594033'}]}><Text style={{color:C.coral,fontSize:21}}>♡</Text></View><Text style={s.featureTitle}>আমাদের স্মৃতি</Text><Text style={s.featureSub}>তোমার কথার সংগ্রহ</Text><Text style={s.featureArrow}>↗</Text></Pressable>
       <Pressable onPress={()=>setScreen('settings')} style={[s.featureCard,{backgroundColor:'#202D3B'}]}><View style={[s.featureIcon,{backgroundColor:'#34485A'}]}><Text style={{color:'#A8D6F2',fontSize:21}}>⚙</Text></View><Text style={s.featureTitle}>সেটিংস</Text><Text style={s.featureSub}>নিজের মতো সাজাও</Text><Text style={s.featureArrow}>↗</Text></Pressable>
     </View>
@@ -173,26 +162,24 @@ export default function App() {
     <Header title="Maya-র সঙ্গে কথা" sub="তোমার কথা মন দিয়ে শুনছি" onBack={()=>setScreen('home')}/>
     <ScrollView style={s.chatScroll} contentContainerStyle={s.chatList} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={s.chatWelcome}><MayaOrb size={48}/><Text style={s.chatWelcomeTitle}>হাই, আমি Maya 💚</Text><Text style={s.chatWelcomeSub}>যা ইচ্ছে বলতে পারো।</Text></View>
-      {messages.map((m,i)=><View key={i} style={[s.bubble,m.from==='you'?s.mine:s.theirs]}><Text style={[s.bubbleText,m.from==='you'&&{color:'#10221E'}]}>{m.text}</Text>{m.from==='maya'?<Pressable onPress={()=>speak(m.text)} style={s.listenLink}><Text style={s.listenText}>▶  শুনে নাও</Text></Pressable>:null}</View>)}
+      {messages.map((m,i)=><View key={i} style={[s.bubble,m.from==='you'?s.mine:s.theirs]}><Text style={[s.bubbleText,m.from==='you'&&{color:'#10221E'}]}>{m.text}</Text></View>)}
       {busy?<View style={s.typingRow}><ActivityIndicator color={C.mint}/><Text style={s.typing}>Maya ভাবছে...</Text></View>:null}
       {lastError?<Text style={s.errorText}>{lastError}</Text>:null}
     </ScrollView>
     <View style={s.composer}><TextInput value={message} onChangeText={setMessage} placeholder="Maya-কে কিছু বলো..." placeholderTextColor={C.muted} style={s.input} multiline/><Pressable onPress={()=>send()} disabled={busy||!message.trim()} style={[s.send,(busy||!message.trim())&&{opacity:.4}]}><Text style={s.sendText}>↑</Text></Pressable></View>
   </KeyboardAvoidingView>;
 
-  const voice=<View style={s.voiceScreen}>
-    <Header title="Maya Voice" sub="বাংলায় কথা বলো" onBack={()=>{stopListening();Speech.stop();setScreen('home');}}/>
-    <View style={s.voiceCenter}>
-      <View style={s.voiceOrbWrap}><MayaOrb size={174}/></View>
-      <View style={s.onlinePill}><View style={s.onlineDot}/><Text style={s.onlineText}>{listening?'LISTENING TO YOU':'VOICE COMPANION'}</Text></View>
-      <Text style={s.voiceTitle}>{listening?'আমি শুনছি…':'চলো কথা বলি'}</Text>
-      <Text style={s.voiceCopy}>মাইক্রোফোনে কথা বলো। তোমার কথা লিখে নিলে পাঠিয়ে দাও, Maya উত্তর শোনাবে।</Text>
-      <View style={s.voiceButtons}><PrimaryButton title={listening?'শোনা বন্ধ করো':'🎙  কথা বলো'} onPress={listening?stopListening:startListening}/><PrimaryButton title="উত্তর পাঠাও  ↑" onPress={()=>send()} secondary disabled={!message.trim()||busy}/></View>
-      {busy?<ActivityIndicator color={C.mint} style={{marginTop:18}}/>:null}
-      {lastError?<Text style={s.errorText}>{lastError}</Text>:null}
+  const notesScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled">
+    <Header title="আমার নোট" sub="গুরুত্বপূর্ণ ভাবনা ও পরিকল্পনা" onBack={()=>setScreen('home')}/>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>নতুন নোট তৈরি করো</Text>
+      <TextInput value={noteTitle} onChangeText={setNoteTitle} placeholder="নোটের শিরোনাম" placeholderTextColor={C.muted} style={s.noteInput}/>
+      <TextInput value={noteBody} onChangeText={setNoteBody} placeholder="এখানে লিখো..." placeholderTextColor={C.muted} multiline style={[s.noteInput,{minHeight:100,textAlignVertical:'top'}]}/>
+      <PrimaryButton title="নোট সংরক্ষণ করো  +" onPress={addNote}/>
     </View>
-    <View style={s.composer}><TextInput value={message} onChangeText={setMessage} placeholder="শোনা কথা এখানে দেখা যাবে…" placeholderTextColor={C.muted} style={s.input} multiline/><Pressable onPress={()=>send()} style={s.send}><Text style={s.sendText}>↑</Text></Pressable></View>
-  </View>;
+    <Text style={[s.sectionTitle,{marginHorizontal:18,marginTop:8}]}>সংরক্ষিত নোট ({notes.length})</Text>
+    {notes.length===0?<View style={s.settingCard}><Text style={s.settingSub}>এখনো কোনো নোট নেই। তোমার ভাবনা বা পরিকল্পনা এখানে লিখে রাখো।</Text></View>:notes.map(n=><View key={n.id} style={s.noteCard}><View style={{flex:1}}><Text style={s.settingTitle}>{n.title}</Text><Text style={s.settingSub}>{n.content}</Text><Text style={s.noteDate}>{new Date(n.createdAt).toLocaleDateString()}</Text></View><Pressable onPress={()=>deleteNote(n.id)}><Text style={{color:'#F2A59B',fontSize:12,fontWeight:'800'}}>মুছুন</Text></Pressable></View>)}
+  </ScrollView>;
 
   const memory=<ScrollView contentContainerStyle={s.pageContent}>
     <Header title="আমাদের স্মৃতি" sub="তোমার কথাগুলো এখানে থাকে" onBack={()=>setScreen('home')}/>
@@ -211,14 +198,13 @@ export default function App() {
     <View style={s.settingCard}><Text style={s.settingTitle}>অ্যাপের তথ্য</Text><Text style={s.settingSub}>MAYA AI • Android companion • Gemini chat service</Text></View>
   </ScrollView>;
 
-  const active=['chat','voice'].includes(screen)?'chat':screen;
   return <SafeAreaView style={s.safe}>
     <StatusBar barStyle="light-content" backgroundColor={C.bg}/>
-    <View style={s.appBody}>{screen==='chat'?chat:screen==='voice'?voice:screen==='memory'?memory:screen==='settings'?settings:home}</View>
-    {screen!=='chat'&&screen!=='voice'?<View style={s.tabBar}>
+    <View style={s.appBody}>{screen==='chat'?chat:screen==='notes'?notesScreen:screen==='memory'?memory:screen==='settings'?settings:home}</View>
+    {screen!=='chat'?<View style={s.tabBar}>
       <Tab icon="⌂" label="হোম" active={screen==='home'} onPress={()=>setScreen('home')}/>
       <Tab icon="✧" label="চ্যাট" active={screen==='chat'} onPress={()=>setScreen('chat')}/>
-      <Tab icon="◉" label="ভয়েস" active={screen==='voice'} onPress={()=>setScreen('voice')}/>
+      <Tab icon="▤" label="নোট" active={screen==='notes'} onPress={()=>setScreen('notes')}/>
       <Tab icon="♡" label="স্মৃতি" active={screen==='memory'} onPress={()=>setScreen('memory')}/>
       <Tab icon="⚙" label="সেটিংস" active={screen==='settings'} onPress={()=>setScreen('settings')}/>
     </View>:null}
@@ -287,20 +273,15 @@ const s=StyleSheet.create({
   mine:{alignSelf:'flex-end',backgroundColor:C.mint,borderBottomRightRadius:5},
   theirs:{alignSelf:'flex-start',backgroundColor:C.surface,borderWidth:1,borderColor:C.line,borderBottomLeftRadius:5},
   bubbleText:{color:C.text,fontSize:14,lineHeight:22},
-  listenLink:{marginTop:8,alignSelf:'flex-start'},
-  listenText:{fontSize:10,color:C.mint,fontWeight:'800'},
   typingRow:{flexDirection:'row',alignItems:'center',gap:8,margin:8},
   typing:{color:C.muted,fontSize:11},
   composer:{flexDirection:'row',alignItems:'flex-end',gap:9,paddingHorizontal:12,paddingTop:10,paddingBottom:Platform.OS==='android'?10:12,borderTopWidth:1,borderColor:C.line,backgroundColor:C.surface},
   input:{flex:1,minHeight:46,maxHeight:104,borderRadius:16,backgroundColor:C.surface2,color:C.text,paddingHorizontal:14,paddingVertical:11,fontSize:14},
   send:{width:46,height:46,borderRadius:16,backgroundColor:C.mint,alignItems:'center',justifyContent:'center'},
   sendText:{fontSize:24,fontWeight:'900',color:'#10251E'},
-  voiceScreen:{flex:1},
-  voiceCenter:{flex:1,alignItems:'center',justifyContent:'center',paddingHorizontal:25},
-  voiceOrbWrap:{marginBottom:10},
-  voiceTitle:{fontSize:26,color:C.text,fontWeight:'900',marginTop:20},
-  voiceCopy:{fontSize:12,color:C.muted,textAlign:'center',lineHeight:21,marginTop:10,maxWidth:300},
-  voiceButtons:{width:'100%',gap:10,marginTop:27},
+  noteInput:{backgroundColor:C.surface2,borderWidth:1,borderColor:C.line,borderRadius:13,padding:13,color:C.text,fontSize:13},
+  noteCard:{marginHorizontal:18,marginBottom:10,padding:16,borderRadius:18,backgroundColor:C.surface,borderWidth:1,borderColor:C.line,flexDirection:'row',gap:12,alignItems:'flex-start'},
+  noteDate:{fontSize:9,color:C.mint,marginTop:8},
   errorText:{color:'#F2A59B',fontSize:11,marginTop:14,textAlign:'center'},
   pageContent:{paddingBottom:28},
   memoryHero:{alignItems:'center',margin:18,padding:24,backgroundColor:'#302720',borderWidth:1,borderColor:'#5A4337',borderRadius:25},
