@@ -154,7 +154,9 @@ export default function App() {
   useEffect(()=>{AsyncStorage.getItem('@maya_voice_enabled').then(value=>{if(value!==null)setVoiceEnabled(value==='yes');}).catch(()=>{});},[]);
   useEffect(()=>{AsyncStorage.setItem('@maya_voice_enabled',voiceEnabled?'yes':'no').catch(()=>{});},[voiceEnabled]);
 
+  const skillEnabled=(id)=>skills.some(item=>item.id===id&&item.enabled);
   const startVoiceInput=async()=>{
+    if(!skillEnabled('voice')){Alert.alert('Voice skill বন্ধ','Skills থেকে Voice চালু করো।');return;}
     try{
       const permission=await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if(!permission.granted){Alert.alert('মাইক্রোফোন অনুমতি প্রয়োজন','MAYA-কে ভয়েস কমান্ড দিতে Android-এর microphone permission চালু করো।');return;}
@@ -164,7 +166,7 @@ export default function App() {
   };
   const stopVoiceInput=()=>{try{ExpoSpeechRecognitionModule.stop();}catch(e){setListening(false);}};
   const speakMayaReply=async(text)=>{
-    if(!voiceEnabled||Platform.OS==='web'||!text)return;
+    if(!voiceEnabled||!skillEnabled('voice')||Platform.OS==='web'||!text)return;
     try{
       if(voiceSoundRef.current){await voiceSoundRef.current.unloadAsync().catch(()=>{});voiceSoundRef.current=null;}
       const response=await fetch(API_URL+'/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
@@ -193,6 +195,7 @@ export default function App() {
     }finally{setBusy(false);}
   };
   const enableReminder=async()=>{
+    if(!skillEnabled('reminders')){Alert.alert('Reminder skill বন্ধ','Skills থেকে Reminder চালু করো।');return;}
     try{
       let status=(await Notifications.getPermissionsAsync()).status;
       if(status!=='granted')status=(await Notifications.requestPermissionsAsync()).status;
@@ -205,8 +208,9 @@ export default function App() {
   };
   const disableReminder=async()=>{await Notifications.cancelAllScheduledNotificationsAsync();await AsyncStorage.setItem('@maya_daily_notification','no');setNotificationOn(false);Alert.alert('বন্ধ হয়েছে','দৈনিক reminder বন্ধ করা হয়েছে।');};
   const submitAuth=async(create)=>{if(authBusy)return;setAuthBusy(true);try{const result=create?await signUp(email.trim(),password,displayName.trim()):await signIn(email.trim(),password);if(result.error)throw result.error;if(create&&!result.data.session)Alert.alert('ইমেইল যাচাই','তোমার ইমেইলে verification link পাঠানো হয়েছে।');else{setAccount(result.data.user);setScreen('settings');Alert.alert('সফল','MAYA account-এ লগইন হয়েছে।');}}catch(e){Alert.alert('লগইন হয়নি',e.message||'আবার চেষ্টা করো।');}finally{setAuthBusy(false);}};
-  const runAgent=async()=>{if(!agentTask.trim()||agentBusy)return;setAgentBusy(true);setAgentPlan(null);try{const result=await planTask(agentTask.trim());setAgentPlan({...result.plan,execution:result.execution});}catch(e){Alert.alert('Agent সমস্যা',e.message||'আবার চেষ্টা করো।');}finally{setAgentBusy(false);}};
+  const runAgent=async()=>{if(!skillEnabled('agent')){Alert.alert('Agent skill বন্ধ','Skills থেকে Agent চালু করো।');return;}if(!agentTask.trim()||agentBusy)return;setAgentBusy(true);setAgentPlan(null);try{const result=await planTask(agentTask.trim());setAgentPlan({...result.plan,execution:result.execution});}catch(e){Alert.alert('Agent সমস্যা',e.message||'আবার চেষ্টা করো।');}finally{setAgentBusy(false);}};
   const chooseVisionImage=async(source)=>{
+    if(!skillEnabled('vision')){Alert.alert('Visual Hub skill বন্ধ','Skills থেকে Visual Hub চালু করো।');return;}
     try{
       if(source==='camera'){
         const permission=await ImagePicker.requestCameraPermissionsAsync();
@@ -229,13 +233,14 @@ export default function App() {
     finally{setVisionBusy(false);}
   };
   const confirmDeviceAction=(action,title='ফোনে কাজ চালাবে?')=>{
+    if(!skillEnabled('device')){Alert.alert('Phone actions skill বন্ধ','Skills থেকে ফোনের কাজ চালু করো।');return;}
     const description=describeDeviceAction(action);
     Alert.alert(title,description,[{text:'এখন নয়',style:'cancel'},{text:'চালিয়ে যাও',onPress:async()=>{try{await executeDeviceAction(action);}catch(e){Alert.alert('কাজটি করা যায়নি',e.message||'ফোনে এই কাজটি সমর্থিত নয়।');}}}]);
   };
   const openAppShortcut=(name)=>confirmDeviceAction({type:'open_app',value:name},name+' খুলবে?');
-  const addNote=async()=>{const title=noteTitle.trim();const content=noteBody.trim();if(!title&&!content)return;const local={id:'local-'+Date.now(),title:title||'নতুন নোট',content,createdAt:new Date().toISOString()};setNotes(old=>[local,...old]);setNoteTitle('');setNoteBody('');if(account){try{const saved=await createCloudNote(local);setNotes(old=>old.map(item=>item.id===local.id?saved:item));}catch(e){setLastError('নোট Cloud-এ সংরক্ষণ হয়নি: '+(e.message||''));}}};
+  const addNote=async()=>{if(!skillEnabled('notes')){Alert.alert('Notes skill বন্ধ','Skills থেকে Notes চালু করো।');return;}const title=noteTitle.trim();const content=noteBody.trim();if(!title&&!content)return;const local={id:'local-'+Date.now(),title:title||'নতুন নোট',content,createdAt:new Date().toISOString()};setNotes(old=>[local,...old]);setNoteTitle('');setNoteBody('');if(account){try{const saved=await createCloudNote(local);setNotes(old=>old.map(item=>item.id===local.id?saved:item));}catch(e){setLastError('নোট Cloud-এ সংরক্ষণ হয়নি: '+(e.message||''));}}};
   const deleteNote=(id)=>Alert.alert('নোট মুছবে?','এই নোটটি মুছে যাবে।',[{text:'না',style:'cancel'},{text:'মুছে ফেলো',style:'destructive',onPress:async()=>{setNotes(old=>old.filter(n=>n.id!==id));if(account&&!String(id).startsWith('local-'))try{await deleteCloudNote(id);}catch(e){setLastError('Cloud নোট মুছতে সমস্যা: '+(e.message||''));}}}]);
-  const saveMemory=async()=>{const value=memoryDraft.trim();if(!value)return;const local={id:'local-'+Date.now(),text:value,createdAt:new Date().toISOString()};setSavedMemories(old=>[local,...old].slice(0,100));setMemoryDraft('');if(account){try{const saved=await createCloudMemory(value);setSavedMemories(old=>old.map(item=>item.id===local.id?saved:item));}catch(e){setLastError('স্মৃতি Cloud-এ সংরক্ষণ হয়নি: '+(e.message||''));}}};
+  const saveMemory=async()=>{if(!skillEnabled('memory')){Alert.alert('Memory skill বন্ধ','Skills থেকে Memory চালু করো।');return;}const value=memoryDraft.trim();if(!value)return;const local={id:'local-'+Date.now(),text:value,createdAt:new Date().toISOString()};setSavedMemories(old=>[local,...old].slice(0,100));setMemoryDraft('');if(account){try{const saved=await createCloudMemory(value);setSavedMemories(old=>old.map(item=>item.id===local.id?saved:item));}catch(e){setLastError('স্মৃতি Cloud-এ সংরক্ষণ হয়নি: '+(e.message||''));}}};
   const deleteSavedMemory=async(id)=>{setSavedMemories(old=>old.filter(item=>item.id!==id));if(account&&!String(id).startsWith('local-'))try{await deleteCloudMemory(id);}catch(e){setLastError('Cloud স্মৃতি মুছতে সমস্যা: '+(e.message||''));}};
   const clearMemory=()=>Alert.alert('স্মৃতি মুছবে?','এই ফোনে সংরক্ষিত কথোপকথন মুছে যাবে।',[
     {text:'না',style:'cancel'},
