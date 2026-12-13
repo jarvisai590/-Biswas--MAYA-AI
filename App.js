@@ -97,14 +97,18 @@ export default function App() {
   const [smsMessage,setSmsMessage]=useState('');
   const [listening,setListening]=useState(false);
   const [character,setCharacter]=useState(DEFAULT_CHARACTER);
-  const [skills,setSkills]=useState(DEFAULT_SKILLS);
-  const [savedMemories,setSavedMemories]=useState([]);
+  const [skills,setSkills]=useState(DEFAULT_SKILLS);  const [savedMemories,setSavedMemories]=useState([]);
   const [memoryDraft,setMemoryDraft]=useState('');
   const [companionLoaded,setCompanionLoaded]=useState(false);
   const [cloudProfileLoadedFor,setCloudProfileLoadedFor]=useState(null);
   const [voiceEnabled,setVoiceEnabled]=useState(true);
   const [voiceLoaded,setVoiceLoaded]=useState(false);
   const voiceSoundRef=useRef(null);
+  useEffect(()=>()=>{
+    const sound=voiceSoundRef.current;
+    voiceSoundRef.current=null;
+    if(sound)sound.unloadAsync().catch(()=>{});
+  },[]);
 
   useEffect(()=>{
     const startSub=ExpoSpeechRecognitionModule.addListener('start',()=>setListening(true));
@@ -119,20 +123,7 @@ export default function App() {
     });
     return()=>{startSub.remove();endSub.remove();resultSub.remove();errorSub.remove();};
   },[]);
-  useEffect(()=>{
-    const timer=setTimeout(async()=>{
-      if(Platform.OS!=='android')return;
-      try{
-        const mic=await ExpoSpeechRecognitionModule.getPermissionsAsync();
-        if(!mic.granted&&mic.canAskAgain)await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      }catch(e){}
-      try{
-        const notification=await Notifications.getPermissionsAsync();
-        if(notification.status!=='granted')await Notifications.requestPermissionsAsync();
-      }catch(e){}
-    },3200);
-    return()=>clearTimeout(timer);
-  },[]);
+  // Request microphone and notification permissions only when the user starts the related feature.
   // Keep the welcome screen visible until the user chooses login or guest mode.
   useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setAccount(data.session?.user||null));const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAccount(session?.user||null));return()=>subscription.unsubscribe();},[]);
   useEffect(()=>{if(!account||!supabase||!loaded||!notesLoaded||!companionLoaded){setCloudProfileLoadedFor(null);return;}let alive=true;setCloudProfileLoadedFor(null);(async()=>{try{const [chatRows,noteRows,memoryRows,profile,localNotesRaw,localMemoriesRaw]=await Promise.all([loadCloudChat(),loadCloudNotes(),loadCloudMemories(),loadCompanionSettings(),AsyncStorage.getItem(NOTES_KEY),AsyncStorage.getItem('@maya_memories_v1')]);if(!alive)return;const localNotes=JSON.parse(localNotesRaw||'[]').filter(item=>!isCloudRecordId(item.id));const localMemories=JSON.parse(localMemoriesRaw||'[]').filter(item=>!isCloudRecordId(item.id));const mergedNotes=[...noteRows];for(const item of localNotes){try{const saved=await createCloudNote(item);mergedNotes.unshift(saved);}catch(e){mergedNotes.push(item);}}const mergedMemories=[...memoryRows];for(const item of localMemories){try{const saved=await createCloudMemory(item.text);mergedMemories.unshift(saved);}catch(e){mergedMemories.push(item);}}if(chatRows.length)setMessages(chatRows);setNotes(mergedNotes);setSavedMemories(mergedMemories);if(profile?.character)setCharacter({...DEFAULT_CHARACTER,...profile.character});if(Array.isArray(profile?.skills)&&profile.skills.length)setSkills(profile.skills.map(item=>typeof item==='string'?{...(DEFAULT_SKILLS.find(skill=>skill.name===item)||{}),id:DEFAULT_SKILLS.find(skill=>skill.name===item)?.id||item,name:item,enabled:true}:item));setCloudProfileLoadedFor(account.id);}catch(e){if(alive)setLastError('Cloud data লোড হয়নি: '+(e.message||''));}})();return()=>{alive=false;};},[account?.id,loaded,notesLoaded,companionLoaded]);
@@ -197,8 +188,7 @@ export default function App() {
       speakMayaReply(reply);
       if(account){try{await syncChat([{from:'you',text:clean},{from:'maya',text:reply}]);}catch(syncError){setLastError('Cloud sync হয়নি: '+(syncError.message||'আবার চেষ্টা করো'));}}
     }catch(e){
-      setMessages(old=>[...old,{from:'maya',text:'এই মুহূর্তে সংযোগ হচ্ছে না। একটু পরে আবার চেষ্টা করি?'}].slice(-100));
-      setLastError(e?.message||'সংযোগে সমস্যা হয়েছে');
+      setMessages(old=>[...old,{from:'maya',text:'এই মুহূর্তে সংযোগ হচ্ছে না। একটু পরে আবার চেষ্টা করি?'}].slice(-100));      setLastError(e?.message||'সংযোগে সমস্যা হয়েছে');
     }finally{setBusy(false);}
   };
   const enableReminder=async()=>{
@@ -298,7 +288,6 @@ export default function App() {
     </View>
     <View style={s.quoteCard}><Text style={s.quoteMark}>“</Text><Text style={s.quoteText}>কখনো কখনো শুধু একজন মন দিয়ে শুনলেই দিনটা সুন্দর হয়ে যায়।</Text><Text style={s.quoteBy}>— MAYA</Text></View>
   </ScrollView>;
-
   const chat=<KeyboardAvoidingView style={s.chatRoot} behavior={Platform.OS==='ios'?'padding':'height'}>
     <Header title="Maya-র সঙ্গে কথা" sub="তোমার কথা মন দিয়ে শুনছি" onBack={()=>setScreen('home')}/>
     <ScrollView style={s.chatScroll} contentContainerStyle={s.chatList} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -397,8 +386,7 @@ const s=StyleSheet.create({
   button:{backgroundColor:C.mint,borderRadius:16,minHeight:48,paddingHorizontal:23,alignItems:'center',justifyContent:'center',alignSelf:'stretch'},
   buttonSecondary:{backgroundColor:C.surface2,borderWidth:1,borderColor:C.line},
   buttonSmall:{minHeight:38,paddingHorizontal:14},
-  buttonText:{color:'#10251E',fontSize:14,fontWeight:'900'},
-  sectionRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:27,marginBottom:13},
+  buttonText:{color:'#10251E',fontSize:14,fontWeight:'900'},  sectionRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:27,marginBottom:13},
   sectionTitle:{color:C.text,fontSize:17,fontWeight:'900',marginBottom:13},
   sectionHint:{color:C.muted,fontSize:9,fontWeight:'900',letterSpacing:2},
   featureGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:11},
