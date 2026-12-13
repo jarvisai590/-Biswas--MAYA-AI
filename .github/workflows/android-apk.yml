@@ -75,15 +75,24 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import re
-          p = Path("android/settings.gradle")
-          s = p.read_text()
+
           mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2" }'
-          if mirror not in s:
-              s, count = re.subn(r"(repositories\s*\{)", r"\1\n        " + mirror, s)
-              if count == 0:
-                  raise SystemExit("No repositories block found in android/settings.gradle")
-          p.write_text(s)
-          print("Configured Google-hosted Maven Central mirror in", count if "count" in locals() else 0, "repository blocks")
+          files = [Path("android/settings.gradle"), Path("android/build.gradle")]
+          changed = []
+          for p in files:
+              if not p.exists():
+                  continue
+              s = p.read_text()
+              if mirror in s:
+                  continue
+              # Put the mirror immediately before every Maven Central entry.
+              s, count = re.subn(r"mavenCentral\s*\(\s*\)", mirror + "\\n        mavenCentral()", s)
+              if count:
+                  p.write_text(s)
+                  changed.append(f"{p}: {count}")
+          if not changed:
+              raise SystemExit("Could not find a mavenCentral() repository in generated Android Gradle files")
+          print("Configured Google-hosted Maven Central mirror:", ", ".join(changed))
           PY
 
       - name: Build release APK (retry temporary Maven rate limits)
