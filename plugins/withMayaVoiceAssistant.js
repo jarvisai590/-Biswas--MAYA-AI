@@ -78,7 +78,7 @@ class MayaVoiceInteractionSession(private val hostContext: android.content.Conte
 <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
   android:sessionService="${packageName}.MayaVoiceInteractionSessionService"
   android:supportsAssist="true"
-  android:supportsLaunchFromKeyguard="false" />
+ />
 `);
     return mod;
   }]);
