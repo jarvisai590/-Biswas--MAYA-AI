@@ -170,8 +170,8 @@ export default function App() {
     }catch(e){setListening(false);Alert.alert('ভয়েস চালু হয়নি',e.message||'তোমার ফোনের speech recognition service পরীক্ষা করো।');}
   };
   const stopVoiceInput=()=>{try{ExpoSpeechRecognitionModule.stop();}catch(e){setListening(false);}};
-  const speakMayaReply=async(text)=>{
-    if(!voiceEnabled||!skillEnabled('voice')||Platform.OS==='web'||!text)return;
+  const speakMayaReply=async(text,force=false)=>{
+    if((!voiceEnabled&&!force)||!skillEnabled('voice')||Platform.OS==='web'||!text)return;
     try{
       if(voiceSoundRef.current){await voiceSoundRef.current.unloadAsync().catch(()=>{});voiceSoundRef.current=null;}
       const response=await fetch(API_URL+'/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
@@ -348,7 +348,7 @@ export default function App() {
     <Text style={s.sectionTitle}>অ্যাকাউন্ট</Text>
     <View style={s.settingCard}><Text style={s.settingTitle}>{account?account.email:'MAYA Cloud Account'}</Text><Text style={s.settingSub}>{cloudReady?'Cloud login configured':'Supabase URL ও anon key সেট করতে হবে'}</Text>{account?<PrimaryButton title="লগআউট" secondary onPress={async()=>{await signOut();setAccount(null);}}/>:<><TextInput value={displayName} onChangeText={setDisplayName} placeholder="তোমার নাম (Sign up-এর জন্য)" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="ইমেইল" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title={authBusy?'অপেক্ষা করো...':'লগইন'} onPress={()=>submitAuth(false)} disabled={!cloudReady||authBusy||!email||!password}/><PrimaryButton title="নতুন অ্যাকাউন্ট তৈরি" secondary onPress={()=>submitAuth(true)} disabled={!cloudReady||authBusy||!email||password.length<6}/></>}</View>
     <Text style={s.sectionTitle}>পছন্দ ও নোটিফিকেশন</Text>
-    <View style={s.settingCard}><Text style={s.settingTitle}>MAYA-র বাংলা ভয়েস</Text><Text style={s.settingSub}>ElevenLabs-এর নির্বাচিত কণ্ঠে MAYA-র উত্তর শোনো।</Text><PrimaryButton title={voiceEnabled?'ভয়েস চালু আছে — বন্ধ করো':'ভয়েস বন্ধ — চালু করো'} onPress={()=>setVoiceEnabled(value=>!value)} secondary/><PrimaryButton title="MAYA-র কণ্ঠ পরীক্ষা করো" onPress={()=>{setVoiceEnabled(true);speakMayaReply('হ্যালো, আমি মায়া। তোমার সঙ্গে বাংলায় কথা বলতে পেরে ভালো লাগছে।');}} secondary/></View>
+    <View style={s.settingCard}><Text style={s.settingTitle}>MAYA-র বাংলা ভয়েস</Text><Text style={s.settingSub}>ElevenLabs-এর নির্বাচিত কণ্ঠে MAYA-র উত্তর শোনো।</Text><PrimaryButton title={voiceEnabled?'ভয়েস চালু আছে — বন্ধ করো':'ভয়েস বন্ধ — চালু করো'} onPress={()=>setVoiceEnabled(value=>!value)} secondary/><PrimaryButton title="MAYA-র কণ্ঠ পরীক্ষা করো" onPress={()=>{setVoiceEnabled(true);speakMayaReply('হ্যালো, আমি মায়া। তোমার সঙ্গে বাংলায় কথা বলতে পেরে ভালো লাগছে।',true);}} secondary/></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>দৈনিক reminder</Text><Text style={s.settingSub}>প্রতিদিন সকাল ৯টায় Maya-র স্থানীয় notification।</Text><PrimaryButton title={notificationOn?'Reminder বন্ধ করো':'Reminder চালু করো'} onPress={notificationOn?disableReminder:enableReminder} secondary/></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>কথোপকথনের ভাষা</Text><Text style={s.settingSub}>বাংলা ও ইংরেজিতে লিখে কথা বলতে পারো।</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>অ্যাপের তথ্য</Text><Text style={s.settingSub}>MAYA AI • Android companion • Gemini chat service</Text></View>
