@@ -9,7 +9,7 @@ import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
 import { Audio } from 'expo-av';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
-import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat, loadCloudNotes, createCloudNote, deleteCloudNote, loadCloudMemories, createCloudMemory, deleteCloudMemory, loadCompanionSettings, saveCompanionSettings } from './src/cloud';
+import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat, loadCloudNotes, createCloudNote, deleteCloudNote, loadCloudMemories, createCloudMemory, deleteCloudMemory, loadCompanionSettings, saveCompanionSettings, clearCloudChat } from './src/cloud';
 import { planTask } from './src/agent';
 import { DEFAULT_CHARACTER, DEFAULT_SKILLS, buildCompanionContext } from './src/companion';
 import { executeDeviceAction, describeDeviceAction } from './src/deviceActions';
@@ -239,7 +239,7 @@ export default function App() {
   const deleteSavedMemory=async(id)=>{setSavedMemories(old=>old.filter(item=>item.id!==id));if(account&&!String(id).startsWith('local-'))try{await deleteCloudMemory(id);}catch(e){setLastError('Cloud স্মৃতি মুছতে সমস্যা: '+(e.message||''));}};
   const clearMemory=()=>Alert.alert('স্মৃতি মুছবে?','এই ফোনে সংরক্ষিত কথোপকথন মুছে যাবে।',[
     {text:'না',style:'cancel'},
-    {text:'মুছে ফেলো',style:'destructive',onPress:async()=>{const starter=[{from:'maya',text:'আমাদের নতুন গল্প শুরু হোক। আজ কেমন আছো?'}];setMessages(starter);setSavedMemories([]);await AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(starter));if(account){try{const ids=savedMemories.filter(item=>!String(item.id).startsWith('local-')).map(item=>item.id);await Promise.all(ids.map(deleteCloudMemory));}catch(e){setLastError('কিছু Cloud স্মৃতি মুছতে সমস্যা হয়েছে।');}}}}
+    {text:'মুছে ফেলো',style:'destructive',onPress:async()=>{const starter=[{from:'maya',text:'আমাদের নতুন গল্প শুরু হোক। আজ কেমন আছো?'}];setMessages(starter);setSavedMemories([]);await AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(starter));if(account){try{const ids=savedMemories.filter(item=>!String(item.id).startsWith('local-')).map(item=>item.id);await Promise.all(ids.map(deleteCloudMemory));await clearCloudChat();}catch(e){setLastError('কিছু Cloud স্মৃতি বা chat মুছতে সমস্যা হয়েছে।');}}}}
   ]);
 
   if(screen==='intro')return <SafeAreaView style={s.safe}>
