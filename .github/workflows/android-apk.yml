@@ -79,7 +79,7 @@ jobs:
           s = p.read_text()
           mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2" }'
           if mirror not in s:
-              s, count = re.subn(r"(repositories\\s*\\{)", r"\\1\\n        " + mirror, s)
+              s, count = re.subn(r"(repositories\s*\{)", r"\1\n        " + mirror, s)
               if count == 0:
                   raise SystemExit("No repositories block found in android/settings.gradle")
           p.write_text(s)
