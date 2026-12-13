@@ -99,6 +99,7 @@ export default function App() {
   const [companionLoaded,setCompanionLoaded]=useState(false);
   const [cloudProfileLoadedFor,setCloudProfileLoadedFor]=useState(null);
   const [voiceEnabled,setVoiceEnabled]=useState(true);
+  const [voiceLoaded,setVoiceLoaded]=useState(false);
   const voiceSoundRef=useRef(null);
 
   useEffect(()=>{
@@ -130,7 +131,7 @@ export default function App() {
   },[]);
   useEffect(()=>{const t=setTimeout(()=>setScreen('home'),2300);return()=>clearTimeout(t);},[]);
   useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setAccount(data.session?.user||null));const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAccount(session?.user||null));return()=>subscription.unsubscribe();},[]);
-  useEffect(()=>{if(!account||!supabase||!loaded||!notesLoaded||!companionLoaded){setCloudProfileLoadedFor(null);return;}let alive=true;setCloudProfileLoadedFor(null);(async()=>{try{const [chatRows,noteRows,memoryRows,profile,localNotesRaw,localMemoriesRaw]=await Promise.all([loadCloudChat(),loadCloudNotes(),loadCloudMemories(),loadCompanionSettings(),AsyncStorage.getItem(NOTES_KEY),AsyncStorage.getItem('@maya_memories_v1')]);if(!alive)return;const localNotes=JSON.parse(localNotesRaw||'[]').filter(item=>!isCloudRecordId(item.id));const localMemories=JSON.parse(localMemoriesRaw||'[]').filter(item=>String(item.id).startsWith('local-'));const mergedNotes=[...noteRows];for(const item of localNotes){try{const saved=await createCloudNote(item);mergedNotes.unshift(saved);}catch(e){mergedNotes.push(item);}}const mergedMemories=[...memoryRows];for(const item of localMemories){try{const saved=await createCloudMemory(item.text);mergedMemories.unshift(saved);}catch(e){mergedMemories.push(item);}}if(chatRows.length)setMessages(chatRows);setNotes(mergedNotes);setSavedMemories(mergedMemories);if(profile?.character)setCharacter({...DEFAULT_CHARACTER,...profile.character});if(Array.isArray(profile?.skills)&&profile.skills.length)setSkills(profile.skills.map(item=>typeof item==='string'?{...(DEFAULT_SKILLS.find(skill=>skill.name===item)||{}),id:DEFAULT_SKILLS.find(skill=>skill.name===item)?.id||item,name:item,enabled:true}:item));setCloudProfileLoadedFor(account.id);}catch(e){if(alive)setLastError('Cloud data লোড হয়নি: '+(e.message||''));}})();return()=>{alive=false;};},[account?.id,loaded,notesLoaded,companionLoaded]);
+  useEffect(()=>{if(!account||!supabase||!loaded||!notesLoaded||!companionLoaded){setCloudProfileLoadedFor(null);return;}let alive=true;setCloudProfileLoadedFor(null);(async()=>{try{const [chatRows,noteRows,memoryRows,profile,localNotesRaw,localMemoriesRaw]=await Promise.all([loadCloudChat(),loadCloudNotes(),loadCloudMemories(),loadCompanionSettings(),AsyncStorage.getItem(NOTES_KEY),AsyncStorage.getItem('@maya_memories_v1')]);if(!alive)return;const localNotes=JSON.parse(localNotesRaw||'[]').filter(item=>!isCloudRecordId(item.id));const localMemories=JSON.parse(localMemoriesRaw||'[]').filter(item=>!isCloudRecordId(item.id));const mergedNotes=[...noteRows];for(const item of localNotes){try{const saved=await createCloudNote(item);mergedNotes.unshift(saved);}catch(e){mergedNotes.push(item);}}const mergedMemories=[...memoryRows];for(const item of localMemories){try{const saved=await createCloudMemory(item.text);mergedMemories.unshift(saved);}catch(e){mergedMemories.push(item);}}if(chatRows.length)setMessages(chatRows);setNotes(mergedNotes);setSavedMemories(mergedMemories);if(profile?.character)setCharacter({...DEFAULT_CHARACTER,...profile.character});if(Array.isArray(profile?.skills)&&profile.skills.length)setSkills(profile.skills.map(item=>typeof item==='string'?{...(DEFAULT_SKILLS.find(skill=>skill.name===item)||{}),id:DEFAULT_SKILLS.find(skill=>skill.name===item)?.id||item,name:item,enabled:true}:item));setCloudProfileLoadedFor(account.id);}catch(e){if(alive)setLastError('Cloud data লোড হয়নি: '+(e.message||''));}})();return()=>{alive=false;};},[account?.id,loaded,notesLoaded,companionLoaded]);
   useEffect(()=>{if(account?.id&&cloudProfileLoadedFor===account.id&&companionLoaded)saveCompanionSettings(character,skills).catch(e=>setLastError('Character/Skills sync হয়নি: '+(e.message||'')));},[character,skills,account?.id,cloudProfileLoadedFor,companionLoaded]);
   useEffect(()=>{
     let alive=true;
@@ -147,13 +148,13 @@ export default function App() {
   },[]);
   useEffect(()=>{if(loaded)AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(messages.slice(-100))).catch(()=>{});},[messages,loaded]);
   useEffect(()=>{(async()=>{try{const raw=await AsyncStorage.getItem(NOTES_KEY);if(raw){const parsed=JSON.parse(raw);if(Array.isArray(parsed))setNotes(parsed);}}catch(e){}finally{setNotesLoaded(true);}})();},[]);
-  useEffect(()=>{AsyncStorage.setItem(NOTES_KEY,JSON.stringify(notes)).catch(()=>{});},[notes]);
+  useEffect(()=>{if(notesLoaded)AsyncStorage.setItem(NOTES_KEY,JSON.stringify(notes)).catch(()=>{});},[notes,notesLoaded]);
   useEffect(()=>{(async()=>{try{const raw=await AsyncStorage.getItem('@maya_character_v1');if(raw)setCharacter({...DEFAULT_CHARACTER,...JSON.parse(raw)});const sr=await AsyncStorage.getItem('@maya_skills_v1');if(sr)setSkills(JSON.parse(sr));const mr=await AsyncStorage.getItem('@maya_memories_v1');if(mr)setSavedMemories(JSON.parse(mr));}catch(e){setLastError('MAYA profile load হয়নি: '+(e.message||''));}finally{setCompanionLoaded(true);}})();},[]);
   useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_character_v1',JSON.stringify(character)).catch(()=>{});},[character,companionLoaded]);
   useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_skills_v1',JSON.stringify(skills)).catch(()=>{});},[skills,companionLoaded]);
   useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_memories_v1',JSON.stringify(savedMemories.slice(0,100))).catch(()=>{});},[savedMemories,companionLoaded]);
-  useEffect(()=>{AsyncStorage.getItem('@maya_voice_enabled').then(value=>{if(value!==null)setVoiceEnabled(value==='yes');}).catch(()=>{});},[]);
-  useEffect(()=>{AsyncStorage.setItem('@maya_voice_enabled',voiceEnabled?'yes':'no').catch(()=>{});},[voiceEnabled]);
+  useEffect(()=>{AsyncStorage.getItem('@maya_voice_enabled').then(value=>{if(value!==null)setVoiceEnabled(value==='yes');}).catch(()=>{}).finally(()=>setVoiceLoaded(true));},[]);
+  useEffect(()=>{if(voiceLoaded)AsyncStorage.setItem('@maya_voice_enabled',voiceEnabled?'yes':'no').catch(()=>{});},[voiceEnabled,voiceLoaded]);
 
   const skillEnabled=(id)=>skills.some(item=>item.id===id&&item.enabled);
   const isCloudRecordId=(id)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id||''));
