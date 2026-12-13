@@ -7,6 +7,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
+import { Audio } from 'expo-av';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat } from './src/cloud';
 import { planTask } from './src/agent';
@@ -89,6 +90,7 @@ export default function App() {
   const [phoneNumber,setPhoneNumber]=useState('');
   const [smsMessage,setSmsMessage]=useState('');
   const [listening,setListening]=useState(false);
+  const [voiceEnabled,setVoiceEnabled]=useState(true);
 
   useEffect(()=>{
     const startSub=ExpoSpeechRecognitionModule.addListener('start',()=>setListening(true));
@@ -146,6 +148,16 @@ export default function App() {
     }catch(e){setListening(false);Alert.alert('ভয়েস চালু হয়নি',e.message||'তোমার ফোনের speech recognition service পরীক্ষা করো।');}
   };
   const stopVoiceInput=()=>{try{ExpoSpeechRecognitionModule.stop();}catch(e){setListening(false);}};
+  const speakMayaReply=async(text)=>{
+    if(!voiceEnabled||Platform.OS==='web'||!text)return;
+    try{
+      const response=await fetch(API_URL+'/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'ElevenLabs voice পাওয়া যায়নি');
+      const {sound}=await Audio.Sound.createAsync({uri:'data:audio/mpeg;base64,'+data.audio},{shouldPlay:true});
+      sound.setOnPlaybackStatusUpdate(status=>{if(status.didJustFinish)sound.unloadAsync().catch(()=>{});});
+    }catch(e){setLastError('MAYA ভয়েস: '+(e.message||'ভয়েস চালু হয়নি')+'। Vercel-এ ELEVENLABS_API_KEY যোগ করা আছে কি না দেখো।');}
+  };
   const send=async(overrideText)=>{
     const clean=String(overrideText??message).trim();if(!clean||busy)return;
     const next=[...messages,{from:'you',text:clean}].slice(-30);
@@ -156,6 +168,7 @@ export default function App() {
       const data=await response.json();if(!response.ok)throw new Error(data.error||'সার্ভারে সমস্যা হয়েছে');
       const reply=data.reply||'একটু পরে আবার বলো।';
       setMessages(old=>[...old,{from:'maya',text:reply}].slice(-100));
+      speakMayaReply(reply);
       if(account){try{await syncChat([{from:'you',text:clean},{from:'maya',text:reply}]);}catch(syncError){setLastError('Cloud sync হয়নি: '+(syncError.message||'আবার চেষ্টা করো'));}}
     }catch(e){
       setMessages(old=>[...old,{from:'maya',text:'এই মুহূর্তে সংযোগ হচ্ছে না। একটু পরে আবার চেষ্টা করি?'}].slice(-100));
@@ -255,7 +268,7 @@ export default function App() {
       {busy?<View style={s.typingRow}><ActivityIndicator color={C.mint}/><Text style={s.typing}>Maya ভাবছে...</Text></View>:null}
       {lastError?<Text style={s.errorText}>{lastError}</Text>:null}
     </ScrollView>
-    <View style={s.composer}><TextInput value={message} onChangeText={setMessage} placeholder={listening?'MAYA শুনছে...':'Maya-কে কিছু বলো...'} placeholderTextColor={C.muted} style={s.input} multiline/><Pressable onPress={listening?stopVoiceInput:startVoiceInput} disabled={busy} style={{width:46,height:46,borderRadius:16,backgroundColor:listening?'#7A3E42':C.surface2,borderWidth:1,borderColor:listening?'#D67C82':C.line,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:19,color:listening?'#FFFFFF':C.mint}}>{listening?'■':'🎙'}</Text></Pressable><Pressable onPress={()=>send()} disabled={busy||!message.trim()} style={[s.send,(busy||!message.trim())&&{opacity:.4}]}><Text style={s.sendText}>↑</Text></Pressable></View>
+    <View style={s.composer}><TextInput value={message} onChangeText={setMessage} placeholder={listening?'MAYA শুনছে...':'Maya-কে কিছু বলো...'} placeholderTextColor={C.muted} style={s.input} multiline/><Pressable onPress={()=>setVoiceEnabled(v=>!v)} style={{width:38,height:46,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:17,color:voiceEnabled?C.mint:C.muted}}>{voiceEnabled?'🔊':'🔇'}</Text></Pressable><Pressable onPress={listening?stopVoiceInput:startVoiceInput} disabled={busy} style={{width:46,height:46,borderRadius:16,backgroundColor:listening?'#7A3E42':C.surface2,borderWidth:1,borderColor:listening?'#D67C82':C.line,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:19,color:listening?'#FFFFFF':C.mint}}>{listening?'■':'🎙'}</Text></Pressable><Pressable onPress={()=>send()} disabled={busy||!message.trim()} style={[s.send,(busy||!message.trim())&&{opacity:.4}]}><Text style={s.sendText}>↑</Text></Pressable></View>
   </KeyboardAvoidingView>;
 
   const notesScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled">
