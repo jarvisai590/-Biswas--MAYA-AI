@@ -99,9 +99,9 @@ export default function App() {
     <View style={s.note}><Text style={s.noteTitle}>একটা কথা</Text><Text style={s.noteText}>তুমি চাইলে Maya নিজে থেকেও তোমাকে নোটিফিকেশনে ডাকতে পারবে। এই সুবিধার অনুমতি ও সময় পরে সেটিংসে ঠিক করা যাবে।</Text></View>
   </ScrollView>;
 
-  const chat = <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+  const chat = <KeyboardAvoidingView style={s.chatRoot} behavior={Platform.OS==='ios'?'padding':'height'} keyboardVerticalOffset={0}>
     <View style={s.screenHead}><Pressable onPress={()=>setScreen('home')}><Text style={s.back}>‹</Text></Pressable><View style={{flex:1}}><Text style={s.screenTitle}>Maya-র সঙ্গে কথা</Text><Text style={s.screenSub}>তোমার কথা মন দিয়ে শুনছি</Text></View><Orb/></View>
-    <ScrollView contentContainerStyle={s.chatList}>
+    <ScrollView style={s.chatScroll} contentContainerStyle={s.chatList} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={Platform.OS==='ios'}>
       {messages.map((m,i)=><View key={i} style={[s.bubble,m.from==='you'?s.mine:s.theirs]}><Text style={[s.bubbleText,m.from==='you'&&{color:'#03101f'}]}>{m.text}</Text></View>)}
       {busy?<Text style={s.typing}>Maya ভাবছে...</Text>:null}
     </ScrollView>
@@ -142,9 +142,9 @@ const s=StyleSheet.create({
   note:{marginTop:18,padding:16,borderRadius:18,backgroundColor:C.panel2,borderWidth:1,borderColor:C.line},noteTitle:{color:C.cyan,fontWeight:'800',marginBottom:6},noteText:{color:C.muted,fontSize:12,lineHeight:19},
   screenHead:{height:76,flexDirection:'row',alignItems:'center',paddingHorizontal:16,gap:12,borderBottomWidth:1,borderColor:C.line},
   back:{color:C.cyan,fontSize:34,width:30},screenTitle:{color:C.white,fontWeight:'900',fontSize:16},screenSub:{color:C.muted,fontSize:10,marginTop:3},
-  chatList:{padding:16,paddingBottom:24},bubble:{maxWidth:'88%',padding:13,borderRadius:18,marginBottom:10},mine:{alignSelf:'flex-end',backgroundColor:C.cyan},theirs:{alignSelf:'flex-start',backgroundColor:C.panel,borderWidth:1,borderColor:C.line},
+  chatRoot:{flex:1},chatScroll:{flex:1},chatList:{padding:16,paddingBottom:24,flexGrow:1},bubble:{maxWidth:'88%',padding:13,borderRadius:18,marginBottom:10},mine:{alignSelf:'flex-end',backgroundColor:C.cyan},theirs:{alignSelf:'flex-start',backgroundColor:C.panel,borderWidth:1,borderColor:C.line},
   bubbleText:{color:C.white,fontSize:14,lineHeight:21},typing:{color:C.muted,fontSize:11,margin:8},
-  composer:{flexDirection:'row',alignItems:'center',gap:8,padding:10,borderTopWidth:1,borderColor:C.line,backgroundColor:C.panel},
+  composer:{flexDirection:'row',alignItems:'flex-end',gap:8,paddingHorizontal:10,paddingTop:10,paddingBottom:Platform.OS==='android'?10:12,borderTopWidth:1,borderColor:C.line,backgroundColor:C.panel,flexShrink:0},
   input:{flex:1,minHeight:44,maxHeight:100,borderRadius:15,backgroundColor:C.panel2,color:C.white,paddingHorizontal:14,paddingVertical:10},
   send:{width:44,height:44,borderRadius:15,backgroundColor:C.blue,alignItems:'center',justifyContent:'center'},sendText:{fontSize:24,fontWeight:'900',color:'#03101f'},
   center:{flex:1,alignItems:'center',justifyContent:'center',padding:24},simple:{flex:1,padding:22,justifyContent:'center'}
