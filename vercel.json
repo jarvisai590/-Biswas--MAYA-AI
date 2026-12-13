@@ -10,7 +10,19 @@
       "use": "@vercel/node"
     },
     {
+      "src": "api/agent.js",
+      "use": "@vercel/node"
+    },
+    {
       "src": "api/data.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "api/vision.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "api/config.js",
       "use": "@vercel/node"
     }
   ],
@@ -24,8 +36,20 @@
       "dest": "/api/chat.js"
     },
     {
+      "src": "^/api/agent$",
+      "dest": "/api/agent.js"
+    },
+    {
       "src": "^/api/data$",
       "dest": "/api/data.js"
+    },
+    {
+      "src": "^/api/vision$",
+      "dest": "/api/vision.js"
+    },
+    {
+      "src": "^/api/config$",
+      "dest": "/api/config.js"
     }
   ]
 }
