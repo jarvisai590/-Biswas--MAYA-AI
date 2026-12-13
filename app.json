@@ -8,13 +8,6 @@
     "newArchEnabled": true,
     "plugins": [
       [
-        "expo-speech-recognition",
-        {
-          "microphonePermission": "Maya-র সঙ্গে কথা বলার জন্য মাইক্রোফোন ব্যবহার করতে দিন।",
-          "speechRecognitionPermission": "তোমার কথাকে লেখায় রূপান্তর করতে speech recognition অনুমতি দিন।"
-        }
-      ],
-      [
         "expo-notifications",
         {
           "color": "#39A8FF",
@@ -24,9 +17,8 @@
     ],
     "android": {
       "package": "com.biswas.mayaai",
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": [
-        "RECORD_AUDIO",
         "POST_NOTIFICATIONS",
         "VIBRATE"
       ],
