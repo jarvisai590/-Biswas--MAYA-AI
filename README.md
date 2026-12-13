@@ -1,38 +1,39 @@
 # BISWAS MAYA AI
 
-MAYA is a companion project with an Expo SDK 54 Android app, a responsive website, and a shared Gemini chat endpoint.
+MAYA is an Android-first AI companion with a matching responsive website.
 
-## Current application
-- Android app: Expo SDK 54 / React Native 0.81.
-- Website: responsive MAYA landing page at the Vercel root route.
-- AI chat: Gemini through the server-side /api/chat endpoint.
-- Local Android chat history and a local Notes screen.
-- Voice features are intentionally excluded from this build. No microphone permission or speech packages are included.
-- Android and website currently share the AI endpoint, but account login and cross-device sync are not yet wired into the user interfaces.
+## Features implemented in code
+- Expo SDK 54 Android app with intro, animated MAYA orb, Gemini chat and local history.
+- Bengali speech recognition and ElevenLabs multilingual voice output.
+- Supabase email authentication and account-scoped cloud chat history.
+- Account-scoped cloud notes, user-added memories, Character profile and Skills settings (after the SQL setup below).
+- Camera capture and user-selected gallery screenshots analyzed through Gemini Vision.
+- Agent task planning with explicit confirmation for allowlisted Android intents (dialer, SMS composer, selected apps and HTTPS URLs).
+- Daily local reminder notification and a Your World dashboard.
+- Responsive companion website with chat, account sign-in, voice output, Visual Hub, Agent planning, Character, Skills, notes and memories.
 
-## Secure cloud data foundation
-This repository includes:
-- supabase/schema.sql: profiles, memories, notes, conversations and messages with Row Level Security.
-- api/data.js: authenticated per-user data API. It validates the Supabase access token and never accepts a client-supplied user ID.
-- .env.example and docs/CLOUD_SETUP_BN.md: environment and Supabase setup instructions.
+## Required service configuration
+Vercel Environment Variables:
+- `GEMINI_API_KEY`
+- `ELEVENLABS_API_KEY`
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
 
-Cloud data is not active until a Supabase project is configured, the SQL is applied, and Login/Signup plus sync are connected in both clients. Do not describe cloud memory as live before those steps and end-to-end tests are complete.
+Expo environment variables:
+- `EXPO_PUBLIC_MAYA_API_URL=https://mayaai10.vercel.app`
+- `EXPO_PUBLIC_SUPABASE_URL`
+- `EXPO_PUBLIC_SUPABASE_ANON_KEY`
 
-## Vercel environment variables
-Required:
-- GEMINI_API_KEY
-- SUPABASE_URL
-- SUPABASE_ANON_KEY
+Never add Gemini, ElevenLabs, or Supabase service-role secrets to client code or GitHub.
 
-Never put the Gemini key or Supabase service-role key in frontend code, Expo public variables, or GitHub.
+## Supabase setup
+1. Create a Supabase project and enable email authentication.
+2. Run `supabase/schema.sql` in the SQL Editor.
+3. Run `supabase/migrations/20261213_companion_settings.sql` in the SQL Editor.
+4. Add the Vercel variables above and redeploy.
+5. For an Android release build, configure the three Expo public variables in the EAS build environment.
 
-## Expo environment variables
-For local Android development, configure:
-- EXPO_PUBLIC_MAYA_API_URL
-- EXPO_PUBLIC_SUPABASE_URL
-- EXPO_PUBLIC_SUPABASE_ANON_KEY
-
-The Supabase anon key is designed for client use when Row Level Security is enabled. Never expose the service-role key.
+The same Supabase project and user account must be used on Android and the website for cloud data to sync. The app retains local-only mode when cloud configuration is absent.
 
 ## Local development
 ```bash
@@ -40,11 +41,12 @@ npm install
 npx expo start
 ```
 
-## Android APK
-The GitHub Actions workflow can build an Android APK. Open the Actions tab and download the artifact from a successful run. A successful cloud build must still be installed and tested on a physical Android device before release.
+## Android packaging
+The repository contains EAS preview APK configuration. APK creation and physical-device verification are separate steps and are intentionally not run as part of the current coding update.
 
-## Current limitations
-- Login/Signup UI and token lifecycle are not yet wired into Android and website.
-- Shared cloud memory, notes, and conversation synchronization are not yet enabled in the clients.
-- Visual Hub, character/personality controls, and the complete Stonic-inspired navigation still need implementation and device/browser validation.
-- Voice is intentionally out of scope.
+## Known limitations before device acceptance
+- Live screen capture / continuous awareness and always-on wake word are not implemented.
+- The Agent only executes the allowlisted Android intents shown in the app, with a separate confirmation for each action; it is not unrestricted autonomous control.
+- Website Agent currently plans tasks; it does not control the user's phone.
+- Cross-device cloud features require the Supabase SQL setup and environment variables above.
+- Voice playback, notifications, permissions, camera and Android 10 behaviour must be verified on the target phone.
