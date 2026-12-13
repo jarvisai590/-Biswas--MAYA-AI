@@ -9,7 +9,7 @@ import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
 import { Audio } from 'expo-av';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
-import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat } from './src/cloud';
+import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat, loadCloudNotes, createCloudNote, deleteCloudNote, loadCloudMemories, createCloudMemory, deleteCloudMemory, loadCompanionSettings, saveCompanionSettings, clearCloudChat } from './src/cloud';
 import { planTask } from './src/agent';
 import { DEFAULT_CHARACTER, DEFAULT_SKILLS, buildCompanionContext } from './src/companion';
 import { executeDeviceAction, describeDeviceAction } from './src/deviceActions';
@@ -96,7 +96,9 @@ export default function App() {
   const [savedMemories,setSavedMemories]=useState([]);
   const [memoryDraft,setMemoryDraft]=useState('');
   const [companionLoaded,setCompanionLoaded]=useState(false);
+  const [cloudProfileLoadedFor,setCloudProfileLoadedFor]=useState(null);
   const [voiceEnabled,setVoiceEnabled]=useState(true);
+  const voiceSoundRef=useRef(null);
 
   useEffect(()=>{
     const startSub=ExpoSpeechRecognitionModule.addListener('start',()=>setListening(true));
@@ -127,7 +129,8 @@ export default function App() {
   },[]);
   useEffect(()=>{const t=setTimeout(()=>setScreen('home'),2300);return()=>clearTimeout(t);},[]);
   useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setAccount(data.session?.user||null));const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setAccount(session?.user||null));return()=>subscription.unsubscribe();},[]);
-  useEffect(()=>{if(!account||!supabase)return;let alive=true;loadCloudChat().then(rows=>{if(alive&&rows.length)setMessages(rows);}).catch(e=>{if(alive)setLastError('Cloud history লোড হয়নি: '+(e.message||''));});return()=>{alive=false;};},[account?.id]);
+  useEffect(()=>{if(!account||!supabase){setCloudProfileLoadedFor(null);return;}let alive=true;setCloudProfileLoadedFor(null);(async()=>{try{const [chatRows,noteRows,memoryRows,profile,localNotesRaw,localMemoriesRaw]=await Promise.all([loadCloudChat(),loadCloudNotes(),loadCloudMemories(),loadCompanionSettings(),AsyncStorage.getItem(NOTES_KEY),AsyncStorage.getItem('@maya_memories_v1')]);if(!alive)return;const localNotes=JSON.parse(localNotesRaw||'[]').filter(item=>!isCloudRecordId(item.id));const localMemories=JSON.parse(localMemoriesRaw||'[]').filter(item=>String(item.id).startsWith('local-'));const mergedNotes=[...noteRows];for(const item of localNotes){try{const saved=await createCloudNote(item);mergedNotes.unshift(saved);}catch(e){mergedNotes.push(item);}}const mergedMemories=[...memoryRows];for(const item of localMemories){try{const saved=await createCloudMemory(item.text);mergedMemories.unshift(saved);}catch(e){mergedMemories.push(item);}}if(chatRows.length)setMessages(chatRows);setNotes(mergedNotes);setSavedMemories(mergedMemories);if(profile?.character)setCharacter({...DEFAULT_CHARACTER,...profile.character});if(Array.isArray(profile?.skills)&&profile.skills.length)setSkills(profile.skills.map(item=>typeof item==='string'?{...(DEFAULT_SKILLS.find(skill=>skill.name===item)||{}),id:DEFAULT_SKILLS.find(skill=>skill.name===item)?.id||item,name:item,enabled:true}:item));setCloudProfileLoadedFor(account.id);}catch(e){if(alive)setLastError('Cloud data লোড হয়নি: '+(e.message||''));}})();return()=>{alive=false;};},[account?.id]);
+  useEffect(()=>{if(account?.id&&cloudProfileLoadedFor===account.id&&companionLoaded)saveCompanionSettings(character,skills).catch(e=>setLastError('Character/Skills sync হয়নি: '+(e.message||'')));},[character,skills,account?.id,cloudProfileLoadedFor,companionLoaded]);
   useEffect(()=>{
     let alive=true;
     (async()=>{
@@ -148,8 +151,13 @@ export default function App() {
   useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_character_v1',JSON.stringify(character)).catch(()=>{});},[character,companionLoaded]);
   useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_skills_v1',JSON.stringify(skills)).catch(()=>{});},[skills,companionLoaded]);
   useEffect(()=>{if(companionLoaded)AsyncStorage.setItem('@maya_memories_v1',JSON.stringify(savedMemories.slice(0,100))).catch(()=>{});},[savedMemories,companionLoaded]);
+  useEffect(()=>{AsyncStorage.getItem('@maya_voice_enabled').then(value=>{if(value!==null)setVoiceEnabled(value==='yes');}).catch(()=>{});},[]);
+  useEffect(()=>{AsyncStorage.setItem('@maya_voice_enabled',voiceEnabled?'yes':'no').catch(()=>{});},[voiceEnabled]);
 
+  const skillEnabled=(id)=>skills.some(item=>item.id===id&&item.enabled);
+  const isCloudRecordId=(id)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id||''));
   const startVoiceInput=async()=>{
+    if(!skillEnabled('voice')){Alert.alert('Voice skill বন্ধ','Skills থেকে Voice চালু করো।');return;}
     try{
       const permission=await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if(!permission.granted){Alert.alert('মাইক্রোফোন অনুমতি প্রয়োজন','MAYA-কে ভয়েস কমান্ড দিতে Android-এর microphone permission চালু করো।');return;}
@@ -159,13 +167,15 @@ export default function App() {
   };
   const stopVoiceInput=()=>{try{ExpoSpeechRecognitionModule.stop();}catch(e){setListening(false);}};
   const speakMayaReply=async(text)=>{
-    if(!voiceEnabled||Platform.OS==='web'||!text)return;
+    if(!voiceEnabled||!skillEnabled('voice')||Platform.OS==='web'||!text)return;
     try{
+      if(voiceSoundRef.current){await voiceSoundRef.current.unloadAsync().catch(()=>{});voiceSoundRef.current=null;}
       const response=await fetch(API_URL+'/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||'ElevenLabs voice পাওয়া যায়নি');
       const {sound}=await Audio.Sound.createAsync({uri:'data:audio/mpeg;base64,'+data.audio},{shouldPlay:true});
-      sound.setOnPlaybackStatusUpdate(status=>{if(status.didJustFinish)sound.unloadAsync().catch(()=>{});});
+      voiceSoundRef.current=sound;
+      sound.setOnPlaybackStatusUpdate(status=>{if(status.didJustFinish){sound.unloadAsync().catch(()=>{});if(voiceSoundRef.current===sound)voiceSoundRef.current=null;}});
     }catch(e){setLastError('MAYA ভয়েস: '+(e.message||'ভয়েস চালু হয়নি')+'। Vercel-এ ELEVENLABS_API_KEY যোগ করা আছে কি না দেখো।');}
   };
   const send=async(overrideText)=>{
@@ -186,6 +196,7 @@ export default function App() {
     }finally{setBusy(false);}
   };
   const enableReminder=async()=>{
+    if(!skillEnabled('reminders')){Alert.alert('Reminder skill বন্ধ','Skills থেকে Reminder চালু করো।');return;}
     try{
       let status=(await Notifications.getPermissionsAsync()).status;
       if(status!=='granted')status=(await Notifications.requestPermissionsAsync()).status;
@@ -198,8 +209,9 @@ export default function App() {
   };
   const disableReminder=async()=>{await Notifications.cancelAllScheduledNotificationsAsync();await AsyncStorage.setItem('@maya_daily_notification','no');setNotificationOn(false);Alert.alert('বন্ধ হয়েছে','দৈনিক reminder বন্ধ করা হয়েছে।');};
   const submitAuth=async(create)=>{if(authBusy)return;setAuthBusy(true);try{const result=create?await signUp(email.trim(),password,displayName.trim()):await signIn(email.trim(),password);if(result.error)throw result.error;if(create&&!result.data.session)Alert.alert('ইমেইল যাচাই','তোমার ইমেইলে verification link পাঠানো হয়েছে।');else{setAccount(result.data.user);setScreen('settings');Alert.alert('সফল','MAYA account-এ লগইন হয়েছে।');}}catch(e){Alert.alert('লগইন হয়নি',e.message||'আবার চেষ্টা করো।');}finally{setAuthBusy(false);}};
-  const runAgent=async()=>{if(!agentTask.trim()||agentBusy)return;setAgentBusy(true);setAgentPlan(null);try{const result=await planTask(agentTask.trim());setAgentPlan({...result.plan,execution:result.execution});}catch(e){Alert.alert('Agent সমস্যা',e.message||'আবার চেষ্টা করো।');}finally{setAgentBusy(false);}};
+  const runAgent=async()=>{if(!skillEnabled('agent')){Alert.alert('Agent skill বন্ধ','Skills থেকে Agent চালু করো।');return;}if(!agentTask.trim()||agentBusy)return;setAgentBusy(true);setAgentPlan(null);try{const result=await planTask(agentTask.trim());setAgentPlan({...result.plan,execution:result.execution});}catch(e){Alert.alert('Agent সমস্যা',e.message||'আবার চেষ্টা করো।');}finally{setAgentBusy(false);}};
   const chooseVisionImage=async(source)=>{
+    if(!skillEnabled('vision')){Alert.alert('Visual Hub skill বন্ধ','Skills থেকে Visual Hub চালু করো।');return;}
     try{
       if(source==='camera'){
         const permission=await ImagePicker.requestCameraPermissionsAsync();
@@ -222,17 +234,18 @@ export default function App() {
     finally{setVisionBusy(false);}
   };
   const confirmDeviceAction=(action,title='ফোনে কাজ চালাবে?')=>{
+    if(!skillEnabled('device')){Alert.alert('Phone actions skill বন্ধ','Skills থেকে ফোনের কাজ চালু করো।');return;}
     const description=describeDeviceAction(action);
     Alert.alert(title,description,[{text:'এখন নয়',style:'cancel'},{text:'চালিয়ে যাও',onPress:async()=>{try{await executeDeviceAction(action);}catch(e){Alert.alert('কাজটি করা যায়নি',e.message||'ফোনে এই কাজটি সমর্থিত নয়।');}}}]);
   };
   const openAppShortcut=(name)=>confirmDeviceAction({type:'open_app',value:name},name+' খুলবে?');
-  const addNote=()=>{const title=noteTitle.trim();const content=noteBody.trim();if(!title&&!content)return;setNotes(old=>[{id:String(Date.now()),title:title||'নতুন নোট',content,createdAt:new Date().toISOString()},...old]);setNoteTitle('');setNoteBody('');};
-  const deleteNote=(id)=>Alert.alert('নোট মুছবে?','এই নোটটি মুছে যাবে।',[{text:'না',style:'cancel'},{text:'মুছে ফেলো',style:'destructive',onPress:()=>setNotes(old=>old.filter(n=>n.id!==id))}]);
-  const saveMemory=()=>{const value=memoryDraft.trim();if(!value)return;setSavedMemories(old=>[{id:String(Date.now()),text:value,createdAt:new Date().toISOString()},...old].slice(0,100));setMemoryDraft('');};
-  const deleteSavedMemory=(id)=>setSavedMemories(old=>old.filter(item=>item.id!==id));
+  const addNote=async()=>{if(!skillEnabled('notes')){Alert.alert('Notes skill বন্ধ','Skills থেকে Notes চালু করো।');return;}const title=noteTitle.trim();const content=noteBody.trim();if(!title&&!content)return;const local={id:'local-'+Date.now(),title:title||'নতুন নোট',content,createdAt:new Date().toISOString()};setNotes(old=>[local,...old]);setNoteTitle('');setNoteBody('');if(account){try{const saved=await createCloudNote(local);setNotes(old=>old.map(item=>item.id===local.id?saved:item));}catch(e){setLastError('নোট Cloud-এ সংরক্ষণ হয়নি: '+(e.message||''));}}};
+  const deleteNote=(id)=>Alert.alert('নোট মুছবে?','এই নোটটি মুছে যাবে।',[{text:'না',style:'cancel'},{text:'মুছে ফেলো',style:'destructive',onPress:async()=>{setNotes(old=>old.filter(n=>n.id!==id));if(account&&isCloudRecordId(id))try{await deleteCloudNote(id);}catch(e){setLastError('Cloud নোট মুছতে সমস্যা: '+(e.message||''));}}}]);
+  const saveMemory=async()=>{if(!skillEnabled('memory')){Alert.alert('Memory skill বন্ধ','Skills থেকে Memory চালু করো।');return;}const value=memoryDraft.trim();if(!value)return;const local={id:'local-'+Date.now(),text:value,createdAt:new Date().toISOString()};setSavedMemories(old=>[local,...old].slice(0,100));setMemoryDraft('');if(account){try{const saved=await createCloudMemory(value);setSavedMemories(old=>old.map(item=>item.id===local.id?saved:item));}catch(e){setLastError('স্মৃতি Cloud-এ সংরক্ষণ হয়নি: '+(e.message||''));}}};
+  const deleteSavedMemory=async(id)=>{setSavedMemories(old=>old.filter(item=>item.id!==id));if(account&&!String(id).startsWith('local-'))try{await deleteCloudMemory(id);}catch(e){setLastError('Cloud স্মৃতি মুছতে সমস্যা: '+(e.message||''));}};
   const clearMemory=()=>Alert.alert('স্মৃতি মুছবে?','এই ফোনে সংরক্ষিত কথোপকথন মুছে যাবে।',[
     {text:'না',style:'cancel'},
-    {text:'মুছে ফেলো',style:'destructive',onPress:async()=>{const starter=[{from:'maya',text:'আমাদের নতুন গল্প শুরু হোক। আজ কেমন আছো?'}];setMessages(starter);await AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(starter));}}
+    {text:'মুছে ফেলো',style:'destructive',onPress:async()=>{const starter=[{from:'maya',text:'আমাদের নতুন গল্প শুরু হোক। আজ কেমন আছো?'}];setMessages(starter);setSavedMemories([]);await AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(starter));if(account){try{const ids=savedMemories.filter(item=>isCloudRecordId(item.id)).map(item=>item.id);await Promise.all(ids.map(deleteCloudMemory));await clearCloudChat();}catch(e){setLastError('কিছু Cloud স্মৃতি বা chat মুছতে সমস্যা হয়েছে।');}}}}
   ]);
 
   if(screen==='intro')return <SafeAreaView style={s.safe}>
@@ -298,7 +311,7 @@ export default function App() {
     {notes.length===0?<View style={s.settingCard}><Text style={s.settingSub}>এখনো কোনো নোট নেই। তোমার ভাবনা বা পরিকল্পনা এখানে লিখে রাখো।</Text></View>:notes.map(n=><View key={n.id} style={s.noteCard}><View style={{flex:1}}><Text style={s.settingTitle}>{n.title}</Text><Text style={s.settingSub}>{n.content}</Text><Text style={s.noteDate}>{new Date(n.createdAt).toLocaleDateString()}</Text></View><Pressable onPress={()=>deleteNote(n.id)}><Text style={{color:'#F2A59B',fontSize:12,fontWeight:'800'}}>মুছুন</Text></Pressable></View>)}
   </ScrollView>;
 
-  const agent=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="MAYA Agent" sub="কাজকে ধাপে ধাপে সাজাও" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>কী কাজ করতে হবে?</Text><TextInput value={agentTask} onChangeText={setAgentTask} multiline placeholder="যেমন: আগামীকালের কাজের তালিকা তৈরি করো" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:100,textAlignVertical:'top'}]}/><PrimaryButton title={agentBusy?'পরিকল্পনা হচ্ছে...':'পরিকল্পনা তৈরি করো'} onPress={runAgent} disabled={agentBusy||!agentTask.trim()}/><Text style={s.settingSub}>Agent এখন পরিকল্পনা তৈরি করে। ফোন বা ওয়েবে কোনো কাজ নিজে থেকে চালায় না।</Text></View>{agentPlan?<View style={s.settingCard}><Text style={s.settingTitle}>{agentPlan.summary||'কাজের পরিকল্পনা'}</Text>{(agentPlan.steps||[]).map((step,i)=><View key={String(i)} style={{paddingVertical:10,borderBottomWidth:1,borderBottomColor:C.line}}><Text style={s.settingTitle}>{i+1}. {step.title||step.action||step.description}</Text><Text style={s.settingSub}>{step.description||step.detail||''}</Text>{step.requires_confirmation?<Text style={{color:C.coral,fontSize:11,marginTop:4}}>তোমার অনুমতি প্রয়োজন</Text>:null}{step.kind==='device_action'&&step.action&&step.action.type!=='none'?<><Text style={s.settingSub}>{describeDeviceAction(step.action)}</Text><PrimaryButton small title="নিশ্চিত করে চালাও" onPress={()=>confirmDeviceAction(step.action,'MAYA Agent-এর অনুমতি')}</PrimaryButton></>:null}</View>)}<Text style={s.settingSub}>Execution: {agentPlan.execution||'not_started'} · বাস্তব কাজ শুরু হয়নি।</Text></View>:null}</ScrollView>;
+  const agent=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="MAYA Agent" sub="কাজকে ধাপে ধাপে সাজাও" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>কী কাজ করতে হবে?</Text><TextInput value={agentTask} onChangeText={setAgentTask} multiline placeholder="যেমন: আগামীকালের কাজের তালিকা তৈরি করো" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:100,textAlignVertical:'top'}]}/><PrimaryButton title={agentBusy?'পরিকল্পনা হচ্ছে...':'পরিকল্পনা তৈরি করো'} onPress={runAgent} disabled={agentBusy||!agentTask.trim()}/><Text style={s.settingSub}>Agent পরিকল্পনা তৈরি করে। সমর্থিত ফোনের কাজ প্রতিটি ধাপে তোমার আলাদা অনুমতি নিয়ে চালায়; অন্য কাজগুলো পরিকল্পনা পর্যায়ে থাকে।</Text></View>{agentPlan?<View style={s.settingCard}><Text style={s.settingTitle}>{agentPlan.summary||'কাজের পরিকল্পনা'}</Text>{(agentPlan.steps||[]).map((step,i)=><View key={String(i)} style={{paddingVertical:10,borderBottomWidth:1,borderBottomColor:C.line}}><Text style={s.settingTitle}>{i+1}. {step.title||step.action||step.description}</Text><Text style={s.settingSub}>{step.description||step.detail||''}</Text>{step.requires_confirmation?<Text style={{color:C.coral,fontSize:11,marginTop:4}}>তোমার অনুমতি প্রয়োজন</Text>:null}{step.kind==='device_action'&&step.action&&step.action.type!=='none'?<><Text style={s.settingSub}>{describeDeviceAction(step.action)}</Text><PrimaryButton small title="নিশ্চিত করে চালাও" onPress={()=>confirmDeviceAction(step.action,'MAYA Agent-এর অনুমতি')}/></>:null}</View>)}<Text style={s.settingSub}>Execution: {agentPlan.execution||'not_started'} · প্রতিটি অনুমোদিত ধাপ আলাদাভাবে চালাতে হবে।</Text></View>:null}</ScrollView>;
 
   const vision=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="ক্যামেরা ও স্ক্রিন" sub="ছবি বা স্ক্রিনশট বেছে বিশ্লেষণ করো" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>ছবি তুলো অথবা স্ক্রিনশট বেছে নাও</Text><Text style={s.settingSub}>ক্যামেরা দিয়ে নতুন ছবি তুলতে পারো, অথবা Gallery থেকে আগে নেওয়া স্ক্রিনশট বেছে নিতে পারো। বিশ্লেষণের আগে ছবিটি Gemini সার্ভারে পাঠানো হবে।</Text><PrimaryButton title="ক্যামেরা খুলে ছবি তোলো" onPress={()=>chooseVisionImage('camera')}/><PrimaryButton title="Gallery থেকে ছবি/স্ক্রিনশট বেছে নাও" secondary onPress={()=>chooseVisionImage('gallery')}/>{visionBusy?<View style={{padding:16,alignItems:'center'}}><ActivityIndicator color={C.mint}/><Text style={s.settingSub}>MAYA ছবিটি বিশ্লেষণ করছে...</Text></View>:null}{visionImage?<Image source={{uri:visionImage}} style={{width:'100%',height:210,borderRadius:14,resizeMode:'contain',backgroundColor:C.bg}}/>:null}{visionResult?<View style={{padding:14,backgroundColor:C.surface2,borderRadius:14}}><Text style={s.settingTitle}>MAYA-র বিশ্লেষণ</Text><Text style={s.bubbleText}>{visionResult}</Text></View>:null}</View><View style={s.settingCard}><Text style={s.settingTitle}>Live screen access</Text><Text style={s.settingSub}>এই সংস্করণে অন্য অ্যাপের স্ক্রিন স্বয়ংক্রিয়ভাবে বা গোপনে দেখা হয় না। Android-এর নিরাপদ সীমার কারণে তুমি নিজে স্ক্রিনশট নিয়ে Gallery থেকে দিলে MAYA সেটি বিশ্লেষণ করবে।</Text></View></ScrollView>;
 
@@ -327,6 +340,7 @@ export default function App() {
     <Text style={s.sectionTitle}>অ্যাকাউন্ট</Text>
     <View style={s.settingCard}><Text style={s.settingTitle}>{account?account.email:'MAYA Cloud Account'}</Text><Text style={s.settingSub}>{cloudReady?'Cloud login configured':'Supabase URL ও anon key সেট করতে হবে'}</Text>{account?<PrimaryButton title="লগআউট" secondary onPress={async()=>{await signOut();setAccount(null);}}/>:<><TextInput value={displayName} onChangeText={setDisplayName} placeholder="তোমার নাম (Sign up-এর জন্য)" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="ইমেইল" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title={authBusy?'অপেক্ষা করো...':'লগইন'} onPress={()=>submitAuth(false)} disabled={!cloudReady||authBusy||!email||!password}/><PrimaryButton title="নতুন অ্যাকাউন্ট তৈরি" secondary onPress={()=>submitAuth(true)} disabled={!cloudReady||authBusy||!email||password.length<6}/></>}</View>
     <Text style={s.sectionTitle}>পছন্দ ও নোটিফিকেশন</Text>
+    <View style={s.settingCard}><Text style={s.settingTitle}>MAYA-র বাংলা ভয়েস</Text><Text style={s.settingSub}>ElevenLabs-এর নির্বাচিত কণ্ঠে MAYA-র উত্তর শোনো।</Text><PrimaryButton title={voiceEnabled?'ভয়েস চালু আছে — বন্ধ করো':'ভয়েস বন্ধ — চালু করো'} onPress={()=>setVoiceEnabled(value=>!value)} secondary/></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>দৈনিক reminder</Text><Text style={s.settingSub}>প্রতিদিন সকাল ৯টায় Maya-র স্থানীয় notification।</Text><PrimaryButton title={notificationOn?'Reminder বন্ধ করো':'Reminder চালু করো'} onPress={notificationOn?disableReminder:enableReminder} secondary/></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>কথোপকথনের ভাষা</Text><Text style={s.settingSub}>বাংলা ও ইংরেজিতে লিখে কথা বলতে পারো।</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>অ্যাপের তথ্য</Text><Text style={s.settingSub}>MAYA AI • Android companion • Gemini chat service</Text></View>
