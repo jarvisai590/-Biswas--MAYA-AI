@@ -211,6 +211,8 @@ export default function App() {
     ];
     const route=routes.find(item=>item.keys.some(key=>command===key||command.includes(key)));
     if(route){setScreen(route.screen);setMessage('');return;}
+    if(['enable daily check-ins','turn on check-ins','maya check on me','দৈনিক খোঁজ নেওয়া চালু করো'].includes(command)){await enableProactiveCompanion();return;}
+    if(['disable daily check-ins','turn off check-ins','stop check-ins','দৈনিক খোঁজ নেওয়া বন্ধ করো'].includes(command)){await disableProactiveCompanion();return;}
     if(command==='stop'||command==='stop listening'||command==='বন্ধ করো'||command==='থামো'){stopVoiceInput();return;}
     await send(spoken);
   };
@@ -223,8 +225,7 @@ export default function App() {
       if(status!=='granted')status=(await Notifications.requestPermissionsAsync()).status;
       if(status!=='granted'){Alert.alert('Permission needed','Allow notifications in Android settings to receive Maya check-ins.');return;}
       await Notifications.setNotificationChannelAsync('maya-companion',{name:'Maya check-ins',importance:Notifications.AndroidImportance.DEFAULT,vibrationPattern:[0,180,100,180],lightColor:'#55C8FF'});
-      await Notifications.cancelScheduledNotificationAsync('maya-checkin-morning').catch(()=>{});
-      await Notifications.cancelAllScheduledNotificationsAsync();
+      await Promise.all([9,13,21].map(hour=>Notifications.cancelScheduledNotificationAsync('maya-checkin-'+hour).catch(()=>{})));
       const moments=[
         {hour:9,minute:0,title:'Good morning 💙',body:'Good morning. How did you sleep? I hope today treats you kindly.'},
         {hour:13,minute:0,title:'Maya is checking in',body:'Have you had lunch and taken a little break? How are you feeling?'},
