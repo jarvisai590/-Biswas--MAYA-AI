@@ -5,7 +5,7 @@ const SYSTEM_PROMPT = [
   'Shape: {"summary":"...","needs_clarification":false,"clarification_question":"","steps":[{"id":"step-1","title":"...","description":"...","kind":"reason|device_action|web_action|user_input","requires_confirmation":true,"action":{"type":"dial|sms|open_app|open_url|none","value":"","message":""}}]}',
   'Use the user language, especially natural Bengali. Maximum 8 steps.',
   'Never claim an action already happened. All device_action and web_action steps require confirmation.',
-  'Supported device actions only: dial needs an explicit phone number; sms needs an explicit phone number and explicit message; open_app value must be one of youtube, whatsapp, maps, chrome, facebook, gmail; open_url must be HTTPS.',
+  'Supported device actions only: dial needs an explicit phone number; sms needs an explicit phone number and explicit message; open_app value must be one of youtube, whatsapp, instagram, telegram, maps, chrome, facebook, gmail; open_url must be HTTPS. For browser navigation use kind web_action and action type open_url.',
   'Never invent phone numbers, recipients, message text or app names. If essential details are missing, ask one clarification and set action type none.',
   'Do not propose hidden monitoring, background recording, reading private app data, direct calls, automatic SMS sending, purchases or deleting files.',
   'For all non-device steps set action type none. Do not pretend tools are connected.'
@@ -23,11 +23,12 @@ function cleanPlan(value) {
     let type = ['dial', 'sms', 'open_app', 'open_url', 'none'].includes(a.type) ? a.type : 'none';
     let valueText = String(a.value || '').slice(0, 500);
     const message = String(a.message || '').slice(0, 500);
-    if (type === 'open_app' && !['youtube', 'whatsapp', 'maps', 'chrome', 'facebook', 'gmail'].includes(valueText.toLowerCase())) type = 'none';
+    if (type === 'open_app' && !['youtube', 'whatsapp', 'instagram', 'telegram', 'maps', 'chrome', 'facebook', 'gmail'].includes(valueText.toLowerCase())) type = 'none';
     if (type === 'open_url' && !/^https:\/\//i.test(valueText)) type = 'none';
     if ((type === 'dial' || type === 'sms') && !/^\+?[0-9][0-9\s().-]{4,22}$/.test(valueText)) type = 'none';
     if (type === 'sms' && !message) type = 'none';
-    if (kind !== 'device_action') type = 'none';
+    if (kind !== 'device_action' && kind !== 'web_action') type = 'none';
+    if (kind === 'web_action' && type !== 'open_url') type = 'none';
     if (type === 'none') valueText = '';
     return {
       id: 'step-' + (index + 1),
