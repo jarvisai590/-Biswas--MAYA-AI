@@ -66,9 +66,24 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --platform android --non-interactive
 
-      - name: Build release APK
+      - name: Build release APK (retry temporary Maven rate limits)
         working-directory: android
-        run: ./gradlew --no-daemon assembleRelease
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt $attempt of 4"
+            if ./gradlew --no-daemon --max-workers=2 assembleRelease; then
+              exit 0
+            fi
+            status=$?
+            if [ "$attempt" -eq 4 ]; then
+              echo "Gradle build failed after 4 attempts."
+              exit "$status"
+            fi
+            delay=$((attempt * 30))
+            echo "Build failed; waiting ${delay}s before retrying in case Maven Central is rate-limiting requests."
+            sleep "$delay"
+          done
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
