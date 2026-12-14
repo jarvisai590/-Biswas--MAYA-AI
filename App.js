@@ -349,7 +349,7 @@ export default function App() {
     if(backupBusy)return;
     setBackupBusy(true);
     try{
-      const backup=createMayaBackup({messages,notes,memories:savedMemories,character,skills,voiceEnabled,voiceLanguage});
+      const backup=createMayaBackup({messages,notes,memories:savedMemories,character,skills,macros,voiceEnabled,voiceLanguage});
       const result=await Share.share({title:'MAYA AI Backup',message:backup});
       if(result.action===Share.sharedAction)Alert.alert('Backup ready','MAYA-র ব্যাকআপ শেয়ার করার জন্য প্রস্তুত। Share sheet থেকে Drive, Files বা নিজের পছন্দের জায়গা বেছে নাও।');
     }catch(e){Alert.alert('Backup failed',e?.message||'ব্যাকআপ তৈরি করা যায়নি।');}
@@ -365,6 +365,7 @@ export default function App() {
         setSavedMemories(data.memories);
         setCharacter({...DEFAULT_CHARACTER,...data.character});
         setSkills(data.skills.length?data.skills:DEFAULT_SKILLS);
+        setMacros(Array.isArray(data.macros)?data.macros:[]);
         if(typeof data.preferences.voiceEnabled==='boolean')setVoiceEnabled(data.preferences.voiceEnabled);
         if(data.preferences.voiceLanguage==='bn-BD'||data.preferences.voiceLanguage==='en-US')setVoiceLanguage(data.preferences.voiceLanguage);
         setBackupImportText('');
