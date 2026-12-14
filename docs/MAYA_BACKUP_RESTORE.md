@@ -25,7 +25,7 @@ The parser accepts only format `maya-ai-backup`, version `1`, limits input to 2 
 
 - Chat, Notes, and Memories restored from this backup are written to this device's local storage only.
 - If signed in, Character and Skills may sync through the app's existing cloud settings effect.
-- This feature does not overwrite, delete, or merge Supabase Chat, Notes, or Memories.
+- This feature does not overwrite, delete, or merge Supabase Chat, Notes, or Memories. Character and Skills may sync through the existing account settings effect.
 - Backups may contain private conversations and notes. Store them somewhere private and do not share them publicly.
 
 This feature does not replace a full cloud backup/restore system or import files directly from Android storage; users paste the JSON content to restore.
