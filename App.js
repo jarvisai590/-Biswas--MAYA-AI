@@ -13,6 +13,7 @@ import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat,
 import { planTask, runSubAgents as runSubAgentAnalysis } from './src/agent';
 import { DEFAULT_CHARACTER, DEFAULT_SKILLS, buildCompanionContext } from './src/companion';
 import { executeDeviceAction, describeDeviceAction } from './src/deviceActions';
+import { parseVoiceDeviceCommand } from './src/voiceCommands';
 import { createMayaBackup, parseMayaBackup } from './src/backup';
 
 const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.vercel.app').replace(/\/$/, '');
@@ -220,6 +221,12 @@ export default function App() {
     if(['enable daily check-ins','turn on check-ins','maya check on me','দৈনিক খোঁজ নেওয়া চালু করো'].includes(command)){await enableProactiveCompanion();return;}
     if(['disable daily check-ins','turn off check-ins','stop check-ins','দৈনিক খোঁজ নেওয়া বন্ধ করো'].includes(command)){await disableProactiveCompanion();return;}
     if(command==='stop'||command==='stop listening'||command==='বন্ধ করো'||command==='থামো'){stopVoiceInput();return;}
+    const deviceAction=parseVoiceDeviceCommand(spoken);
+    if(deviceAction){
+      const title=deviceAction.type==='open_app'?deviceAction.value+' খুলবে?':deviceAction.type==='dial'?'এই নম্বরে কল করার জন্য Dialer খুলবে?':'এই SMS বার্তাটি Messages অ্যাপে খুলবে?';
+      confirmDeviceAction(deviceAction,title);
+      return;
+    }
     await send(spoken);
   };
   useEffect(()=>{voiceCommandHandlerRef.current=handleVoiceCommand;});
