@@ -9,6 +9,7 @@ MAYA is an Android-first AI companion with a matching responsive website.
 - Account-scoped cloud notes, user-added memories, Character profile and Skills settings (after the SQL setup below).
 - Local JSON backup and restore for chat, notes, memories, character, custom Markdown skills and voice preferences (Memory → Backup & Restore).
 - User-created Markdown skills with per-skill enable/disable, deletion, and safe prompt guidance in chat.
+- Saved task macros that replay a task through MAYA Agent planning, with per-action confirmation.
 - Camera capture and user-selected gallery screenshots analyzed through Gemini Vision.
 - Agent task planning with explicit confirmation for allowlisted Android intents (dialer, SMS composer, selected apps and HTTPS URLs).
 - Daily local reminder notification and a Your World dashboard.
