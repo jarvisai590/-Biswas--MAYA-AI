@@ -49,7 +49,7 @@ npx expo start
 The repository contains EAS preview APK configuration. APK creation and physical-device verification are separate steps and are intentionally not run as part of the current coding update.
 
 ## Known limitations before device acceptance
-- Live screen capture / continuous awareness and always-on or lock-screen wake word are not implemented; the optional wake phrase works only while the app remains in the foreground.
+- Live Screen Sharing is implemented with Android MediaProjection consent and a foreground notification. Frames are captured on-device; they are sent to Gemini only when the user explicitly taps Analyze Current Screen. Android version/device behavior still requires physical-device verification. Always-on or lock-screen wake word is not implemented; the optional wake phrase works only while the app remains in the foreground.
 - The Agent only executes the allowlisted Android intents shown in the app, with a separate confirmation for each action; it is not unrestricted autonomous control.
 - Website Agent currently plans tasks; it does not control the user's phone.
 - Cross-device cloud features require the Supabase SQL setup and environment variables above.
