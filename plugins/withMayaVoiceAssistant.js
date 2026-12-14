@@ -215,7 +215,7 @@ function withMayaVoiceAssistant(config) {
         '    catch (error: Exception) { promise.reject("E_SCREEN_CAPTURE_STOP", error.message, error) }',
         '  }',
         '  private fun launchSystemIntent(intent: Intent, promise: Promise, errorCode: String) {',
-        '    val activity = currentActivity',
+        '    val activity = reactContext.currentActivity',
         '    if (activity == null) { promise.reject("E_NO_ACTIVITY", "MAYA activity is not available"); return }',
         '    try { activity.startActivity(intent); promise.resolve(true) } catch (error: Exception) { promise.reject(errorCode, error.message, error) }',
         '  }',
