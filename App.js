@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  SafeAreaView, View, Text, TextInput, ScrollView, Pressable, Image, Linking, Share,
+  SafeAreaView, View, Text, TextInput, ScrollView, Pressable, Image, Linking, Share, AppState,
   StyleSheet, StatusBar, KeyboardAvoidingView, Platform, Animated,
   Alert, ActivityIndicator
 } from 'react-native';
@@ -13,7 +13,7 @@ import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat,
 import { planTask, runSubAgents as runSubAgentAnalysis } from './src/agent';
 import { DEFAULT_CHARACTER, DEFAULT_SKILLS, buildCompanionContext } from './src/companion';
 import { executeDeviceAction, describeDeviceAction } from './src/deviceActions';
-import { parseVoiceDeviceCommand } from './src/voiceCommands';
+import { parseVoiceDeviceCommand, normalizeVoiceText } from './src/voiceCommands';
 import { createMayaBackup, parseMayaBackup } from './src/backup';
 
 const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.vercel.app').replace(/\/$/, '');
@@ -80,6 +80,10 @@ export default function App() {
   const voiceTranscriptRef=useRef('');
   const voiceAutoSubmitRef=useRef(false);
   const voiceCommandHandlerRef=useRef(null);
+  const wakeWordModeRef=useRef(false);
+  const wakeWordDetectedRef=useRef(false);
+  const wakeWordPendingCommandRef=useRef('');
+  const startVoiceCaptureRef=useRef(null);
   const [loaded,setLoaded]=useState(false);
   const [notesLoaded,setNotesLoaded]=useState(false);
   const [lastError,setLastError]=useState('');
@@ -104,6 +108,7 @@ export default function App() {
   const [phoneNumber,setPhoneNumber]=useState('');
   const [smsMessage,setSmsMessage]=useState('');
   const [listening,setListening]=useState(false);
+  const [wakeWordOn,setWakeWordOn]=useState(false);
   const [character,setCharacter]=useState(DEFAULT_CHARACTER);
   const [skills,setSkills]=useState(DEFAULT_SKILLS);  const [savedMemories,setSavedMemories]=useState([]);
   const [memoryDraft,setMemoryDraft]=useState('');
@@ -129,16 +134,66 @@ export default function App() {
 
   useEffect(()=>{
     const startSub=ExpoSpeechRecognitionModule.addListener('start',()=>setListening(true));
-    const endSub=ExpoSpeechRecognitionModule.addListener('end',()=>{setListening(false);if(voiceAutoSubmitRef.current){voiceAutoSubmitRef.current=false;const spoken=voiceTranscriptRef.current.trim();voiceTranscriptRef.current='';if(spoken)voiceCommandHandlerRef.current?.(spoken);}});
+    const endSub=ExpoSpeechRecognitionModule.addListener('end',()=>{
+      setListening(false);
+      if(wakeWordDetectedRef.current){
+        wakeWordDetectedRef.current=false;
+        wakeWordModeRef.current=false;
+        setWakeWordOn(false);
+        const pending=wakeWordPendingCommandRef.current.trim();
+        wakeWordPendingCommandRef.current='';
+        if(pending)voiceCommandHandlerRef.current?.(pending);
+        else startVoiceCaptureRef.current?.();
+        return;
+      }
+      if(wakeWordModeRef.current){
+        wakeWordModeRef.current=false;
+        setWakeWordOn(false);
+        setLastError('Wake Phrase listening ended. Tap to enable it again.');
+      }
+      if(voiceAutoSubmitRef.current){
+        voiceAutoSubmitRef.current=false;
+        const spoken=voiceTranscriptRef.current.trim();
+        voiceTranscriptRef.current='';
+        if(spoken)voiceCommandHandlerRef.current?.(spoken);
+      }
+    });
     const resultSub=ExpoSpeechRecognitionModule.addListener('result',(event)=>{
       const transcript=event.results?.[0]?.transcript;
-      if(transcript){setMessage(transcript);if(event.isFinal)voiceTranscriptRef.current=transcript;}
+      if(!transcript)return;
+      setMessage(transcript);
+      if(wakeWordModeRef.current){
+        const normalized=normalizeVoiceText(transcript);
+        const phrases=['hey maya','hello maya','হেই মায়া','হ্যালো মায়া','এই মায়া'];
+        const phrase=phrases.find(item=>normalized.includes(item));
+        if(phrase){
+          wakeWordPendingCommandRef.current=normalized.slice(normalized.indexOf(phrase)+phrase.length).trim();
+          wakeWordDetectedRef.current=true;
+          voiceTranscriptRef.current='';
+          try{ExpoSpeechRecognitionModule.stop();}catch(e){}
+          return;
+        }
+      }
+      if(event.isFinal)voiceTranscriptRef.current=transcript;
     });
     const errorSub=ExpoSpeechRecognitionModule.addListener('error',(event)=>{
       setListening(false);
+      if(wakeWordModeRef.current){wakeWordModeRef.current=false;wakeWordDetectedRef.current=false;setWakeWordOn(false);}
       if(event.error!=='aborted')setLastError('ভয়েস ইনপুট: '+(event.message||event.error||'সমস্যা হয়েছে'));
     });
     return()=>{startSub.remove();endSub.remove();resultSub.remove();errorSub.remove();};
+  },[]);
+  useEffect(()=>{
+    const subscription=AppState.addEventListener('change',nextState=>{
+      if(nextState!=='active'&&wakeWordModeRef.current){
+        wakeWordModeRef.current=false;
+        wakeWordDetectedRef.current=false;
+        wakeWordPendingCommandRef.current='';
+        setWakeWordOn(false);
+        try{ExpoSpeechRecognitionModule.stop();}catch(e){}
+      }
+    });
+    return()=>subscription.remove();
   },[]);
   // Request microphone and notification permissions only when the user starts the related feature.
   // Keep the welcome screen visible until the user chooses login or guest mode.
@@ -206,6 +261,7 @@ export default function App() {
   };
   const isCloudRecordId=(id)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id||''));
   const startVoiceInput=async()=>{
+    if(wakeWordModeRef.current){wakeWordModeRef.current=false;setWakeWordOn(false);}
     if(!skillEnabled('voice')){Alert.alert('Voice skill বন্ধ','Skills থেকে Voice চালু করো।');return;}
     try{
       const permission=await ExpoSpeechRecognitionModule.requestPermissionsAsync();
@@ -215,7 +271,26 @@ export default function App() {
       ExpoSpeechRecognitionModule.start({lang:voiceLanguage,interimResults:true,continuous:false,maxAlternatives:1});
     }catch(e){voiceAutoSubmitRef.current=false;setListening(false);Alert.alert('ভয়েস চালু হয়নি',e.message||'তোমার ফোনের speech recognition service পরীক্ষা করো।');}
   };
+  const startWakeWordMode=async()=>{
+    if(!skillEnabled('voice')){Alert.alert('Voice skill বন্ধ','Skills থেকে Voice চালু করো।');return;}
+    if(listening){Alert.alert('Voice already active','আগের voice session বন্ধ করে আবার চেষ্টা করো।');return;}
+    try{
+      const permission=await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if(!permission.granted){Alert.alert('মাইক্রোফোন অনুমতি প্রয়োজন','Wake Phrase ব্যবহার করতে microphone permission দাও।');return;}
+      voiceAutoSubmitRef.current=false;voiceTranscriptRef.current='';wakeWordPendingCommandRef.current='';wakeWordDetectedRef.current=false;
+      wakeWordModeRef.current=true;setWakeWordOn(true);setLastError('');
+      ExpoSpeechRecognitionModule.start({lang:voiceLanguage,interimResults:true,continuous:true,maxAlternatives:1});
+    }catch(e){
+      wakeWordModeRef.current=false;setWakeWordOn(false);
+      Alert.alert('Wake Phrase চালু হয়নি',e.message||'তোমার ফোনের speech recognition service পরীক্ষা করো।');
+    }
+  };
+  const stopWakeWordMode=()=>{
+    wakeWordModeRef.current=false;wakeWordDetectedRef.current=false;wakeWordPendingCommandRef.current='';setWakeWordOn(false);
+    try{ExpoSpeechRecognitionModule.stop();}catch(e){setListening(false);}
+  };
   const stopVoiceInput=()=>{try{ExpoSpeechRecognitionModule.stop();}catch(e){setListening(false);}};
+  useEffect(()=>{startVoiceCaptureRef.current=startVoiceInput;});
   const speakMayaReply=async(text,force=false)=>{
     if((!voiceEnabled&&!force)||!skillEnabled('voice')||Platform.OS==='web'||!text)return;
     try{
@@ -534,6 +609,7 @@ export default function App() {
     <View style={s.settingCard}><Text style={s.settingTitle}>{account?account.email:'MAYA Cloud Account'}</Text><Text style={s.settingSub}>{cloudReady?'Cloud login configured':'Supabase URL ও anon key সেট করতে হবে'}</Text>{account?<PrimaryButton title="Sign Out" secondary onPress={async()=>{await signOut();setAccount(null);}}/>:<><TextInput value={displayName} onChangeText={setDisplayName} placeholder="তোমার নাম (Sign up-এর জন্য)" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Password (কমপক্ষে ৬ অক্ষর)" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title={authBusy?'অপেক্ষা করো...':'Sign In'} onPress={()=>submitAuth(false)} disabled={!cloudReady||authBusy||!email||!password}/><PrimaryButton title="নতুন Account তৈরি" secondary onPress={()=>submitAuth(true)} disabled={!cloudReady||authBusy||!email||password.length<6}/></>}</View>
     <Text style={s.sectionTitle}>Preferences & Notifications</Text>
     <View style={s.settingCard}><Text style={s.settingTitle}>MAYA Voice</Text><Text style={s.settingSub}>ElevenLabs-এর নির্বাচিত কণ্ঠে MAYA-র উত্তর শোনো।</Text><PrimaryButton title={voiceEnabled?'ভয়েস চালু আছে — বন্ধ করো':'ভয়েস বন্ধ — চালু করো'} onPress={()=>setVoiceEnabled(value=>!value)} secondary/><PrimaryButton title="Test MAYA Voice" onPress={()=>{setVoiceEnabled(true);speakMayaReply('হ্যালো, আমি মায়া। তোমার সঙ্গে বাংলায় কথা বলতে পেরে ভালো লাগছে।',true);}} secondary/></View>
+    <View style={s.settingCard}><Text style={s.settingTitle}>Wake Phrase — Hey Maya</Text><Text style={s.settingSub}>While MAYA stays open in the foreground, you can arm a short wake-phrase listener. Say “Hey Maya” or “Hello Maya”; MAYA then listens for one command and turns wake listening off. This is not an always-on system hotword and will stop when the app goes to the background or the phone locks.</Text><PrimaryButton title={wakeWordOn?'Stop Wake Phrase':'Enable Wake Phrase (App Open)'} secondary onPress={wakeWordOn?stopWakeWordMode:startWakeWordMode}/><Text style={s.settingSub}>Android 10 / TECNO device limitations mean this mode cannot promise wake while locked, after reboot, or while MAYA is in the background.</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>Proactive Maya Check-ins</Text><Text style={s.settingSub}>With your permission, Maya can send gentle morning, afternoon and evening check-ins. Notifications are scheduled locally on this phone.</Text><PrimaryButton title={proactiveEnabled?'Turn Check-ins Off':'Enable Daily Check-ins'} onPress={proactiveEnabled?disableProactiveCompanion:enableProactiveCompanion} secondary/><Text style={s.settingSub}>Voice commands: “Open Notes”, “Open Memory”, “Open Settings”, “Open Visual Hub”, or simply tell Maya how you feel.</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>Voice Recognition Language</Text><Text style={s.settingSub}>Choose the language Maya listens for when you tap the microphone.</Text><View style={{flexDirection:'row',gap:8}}><View style={{flex:1}}><PrimaryButton title={voiceLanguage==='bn-BD'?'✓ বাংলা':'বাংলা'} secondary={voiceLanguage!=='bn-BD'} onPress={()=>setVoiceLanguage('bn-BD')}/></View><View style={{flex:1}}><PrimaryButton title={voiceLanguage==='en-US'?'✓ English':'English'} secondary={voiceLanguage!=='en-US'} onPress={()=>setVoiceLanguage('en-US')}/></View></View><Text style={s.settingSub}>This changes speech recognition language only. Your typed chat can still use Bengali or English.</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>অ্যাপের তথ্য</Text><Text style={s.settingSub}>MAYA AI • Android companion • Gemini chat service</Text></View>
