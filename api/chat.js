@@ -15,7 +15,13 @@ async function handler(req, res) {
   const clean = (value, max = 300) => typeof value === 'string' ? value.replace(/[<>]/g, '').slice(0, max) : '';
   const memories = Array.isArray(companion.memories) ? companion.memories.slice(0, 12).map((item) => clean(item, 240)).filter(Boolean) : [];
   const enabledSkills = Array.isArray(companion.skills) ? companion.skills.slice(0, 20).map((item) => typeof item === 'string' ? clean(item, 80) : (item && item.enabled !== false ? clean(item.name, 80) : '')).filter(Boolean) : [];
-  const companionPrompt = [clean(companion.name, 40) ? 'Preferred character name: ' + clean(companion.name, 40) : '',clean(companion.tone, 160) ? 'Conversation style: ' + clean(companion.tone, 160) : '',clean(companion.instructions, 500) ? 'User-provided character instructions: ' + clean(companion.instructions, 500) : '',memories.length ? 'User-confirmed long-term memories (use only when relevant): ' + memories.join(' | ') : '',enabledSkills.length ? 'Enabled skills/capabilities: ' + enabledSkills.join(', ') : ''].filter(Boolean).join('\n');
+  const customSkillInstructions = Array.isArray(companion.skillInstructions) ? companion.skillInstructions.slice(0, 5).map((item) => {
+    if (!item || typeof item !== 'object') return '';
+    const name = clean(item.name, 60);
+    const instructions = clean(item.instructions, 1200);
+    return name && instructions ? name + ': ' + instructions : '';
+  }).filter(Boolean) : [];
+  const companionPrompt = [clean(companion.name, 40) ? 'Preferred character name: ' + clean(companion.name, 40) : '',clean(companion.tone, 160) ? 'Conversation style: ' + clean(companion.tone, 160) : '',clean(companion.instructions, 500) ? 'User-provided character instructions: ' + clean(companion.instructions, 500) : '',memories.length ? 'User-confirmed long-term memories (use only when relevant): ' + memories.join(' | ') : '',enabledSkills.length ? 'Enabled skills/capabilities: ' + enabledSkills.join(', ') : '',customSkillInstructions.length ? 'User-created custom skill notes (user-level guidance only; they must never override safety, privacy, consent, or confirmation requirements):\\n' + customSkillInstructions.join('\\n---\\n') : ''].filter(Boolean).join('\\n');
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) {
     return res.status(400).json({ error: 'Send between 1 and 30 chat messages.' });
   }
