@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  SafeAreaView, View, Text, TextInput, ScrollView, Pressable, Image, Linking,
+  SafeAreaView, View, Text, TextInput, ScrollView, Pressable, Image, Linking, Share,
   StyleSheet, StatusBar, KeyboardAvoidingView, Platform, Animated,
   Alert, ActivityIndicator
 } from 'react-native';
@@ -13,6 +13,7 @@ import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat,
 import { planTask, runSubAgents as runSubAgentAnalysis } from './src/agent';
 import { DEFAULT_CHARACTER, DEFAULT_SKILLS, buildCompanionContext } from './src/companion';
 import { executeDeviceAction, describeDeviceAction } from './src/deviceActions';
+import { createMayaBackup, parseMayaBackup } from './src/backup';
 
 const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.vercel.app').replace(/\/$/, '');
 const STORAGE_KEY = '@biswas_maya_chat_v1';
@@ -105,6 +106,8 @@ export default function App() {
   const [character,setCharacter]=useState(DEFAULT_CHARACTER);
   const [skills,setSkills]=useState(DEFAULT_SKILLS);  const [savedMemories,setSavedMemories]=useState([]);
   const [memoryDraft,setMemoryDraft]=useState('');
+  const [backupImportText,setBackupImportText]=useState('');
+  const [backupBusy,setBackupBusy]=useState(false);
   const [companionLoaded,setCompanionLoaded]=useState(false);
   const [cloudProfileLoadedFor,setCloudProfileLoadedFor]=useState(null);
   const [voiceEnabled,setVoiceEnabled]=useState(true);
@@ -296,6 +299,34 @@ export default function App() {
     {text:'মুছে ফেলো',style:'destructive',onPress:async()=>{const starter=[{from:'maya',text:'আমাদের নতুন গল্প শুরু হোক। আজ কেমন আছো?'}];setMessages(starter);setSavedMemories([]);await AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(starter));if(account){try{const ids=savedMemories.filter(item=>isCloudRecordId(item.id)).map(item=>item.id);await Promise.all(ids.map(deleteCloudMemory));await clearCloudChat();}catch(e){setLastError('কিছু Cloud Memory বা chat মুছতে সমস্যা হয়েছে।');}}}}
   ]);
 
+  const exportBackup=async()=>{
+    if(backupBusy)return;
+    setBackupBusy(true);
+    try{
+      const backup=createMayaBackup({messages,notes,memories:savedMemories,character,skills,voiceEnabled,voiceLanguage});
+      const result=await Share.share({title:'MAYA AI Backup',message:backup});
+      if(result.action===Share.sharedAction)Alert.alert('Backup ready','MAYA-র ব্যাকআপ শেয়ার করার জন্য প্রস্তুত। Share sheet থেকে Drive, Files বা নিজের পছন্দের জায়গা বেছে নাও।');
+    }catch(e){Alert.alert('Backup failed',e?.message||'ব্যাকআপ তৈরি করা যায়নি।');}
+    finally{setBackupBusy(false);}
+  };
+  const importBackup=()=>{
+    if(!backupImportText.trim())return;
+    try{
+      const data=parseMayaBackup(backupImportText);
+      Alert.alert('Restore this backup?','বর্তমান ফোনের Chat, Notes, Memories, Character ও Skills ব্যাকআপের তথ্য দিয়ে প্রতিস্থাপিত হবে। Cloud account-এর রেকর্ড আলাদা থাকবে।',[{text:'Cancel',style:'cancel'},{text:'Restore',onPress:()=>{
+        setMessages(data.messages);
+        setNotes(data.notes);
+        setSavedMemories(data.memories);
+        setCharacter({...DEFAULT_CHARACTER,...data.character});
+        setSkills(data.skills.length?data.skills:DEFAULT_SKILLS);
+        if(typeof data.preferences.voiceEnabled==='boolean')setVoiceEnabled(data.preferences.voiceEnabled);
+        if(data.preferences.voiceLanguage==='bn-BD'||data.preferences.voiceLanguage==='en-US')setVoiceLanguage(data.preferences.voiceLanguage);
+        setBackupImportText('');
+        Alert.alert('Restore complete','ব্যাকআপের তথ্য এই ফোনে ফিরিয়ে আনা হয়েছে। Cloud account-এর তথ্য পরিবর্তন করা হয়নি।');
+      }}]);
+    }catch(e){Alert.alert('Invalid backup',e?.message||'এই JSON ফাইলটি MAYA backup নয় বা ক্ষতিগ্রস্ত।');}
+  };
+
   if(screen==='intro')return <SafeAreaView style={s.safe}>
     <StatusBar barStyle="light-content" backgroundColor={C.bg}/>
     <View style={[s.intro,{backgroundColor:'#050A18'}]}>
@@ -375,9 +406,27 @@ export default function App() {
     <View style={s.settingCard}><Text style={s.settingTitle}>Tell Maya to Remember</Text><TextInput value={memoryDraft} onChangeText={setMemoryDraft} placeholder="যেমন: আমার পছন্দের ভাষা বাংলা" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title="Save to Memory" onPress={saveMemory} disabled={!memoryDraft.trim()}/><Text style={s.settingSub}>এগুলো তোমার দেওয়া তথ্য। যেকোনো সময় আলাদা করে মুছতে পারবে।</Text></View>
     <Text style={s.sectionTitle}>Long-term Memories ({savedMemories.length})</Text>
     {savedMemories.length===0?<View style={s.settingCard}><Text style={s.settingSub}>এখনো আলাদা কোনো Memory যোগ করা হয়নি।</Text></View>:savedMemories.map(item=><View key={item.id} style={s.noteCard}><View style={{flex:1}}><Text style={s.settingSub}>{item.text}</Text><Text style={s.noteDate}>{new Date(item.createdAt).toLocaleDateString()}</Text></View><Pressable onPress={()=>deleteSavedMemory(item.id)}><Text style={{color:'#F2A59B',fontSize:12,fontWeight:'800'}}>Delete</Text></Pressable></View>)}
+    <Text style={s.sectionTitle}>Backup & Restore</Text>
+    <View style={s.settingCard}><Text style={s.settingTitle}>Protect your MAYA data</Text><Text style={s.settingSub}>Chat history, Notes, Memories, Character, Skills and voice preferences can be exported as a versioned JSON backup.</Text><PrimaryButton title="Open Backup & Restore" secondary onPress={()=>setScreen('backup')}/></View>
     <Text style={s.sectionTitle}>Your Controls</Text>
     <View style={s.settingCard}><Text style={s.settingTitle}>Memory মুছে ফেলো</Text><Text style={s.settingSub}>এই ফোনে সংরক্ষিত সব Chat মুছে যাবে।</Text><PrimaryButton title="Clear All Memory" secondary onPress={clearMemory}/></View>
     <PrimaryButton title="কথোপকথন দেখো  ↗" onPress={()=>setScreen('chat')}/>
+  </ScrollView>;
+
+  const backupScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled">
+    <Header title="Backup & Restore" sub="Export or restore your MAYA data" onBack={()=>setScreen('memory')}/>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Create a Backup</Text>
+      <Text style={s.settingSub}>Exports up to 100 recent chat messages, 200 Notes, 100 Memories, Character settings, Skills and voice preferences. Android share sheet lets you choose where to keep the JSON text.</Text>
+      <PrimaryButton title={backupBusy?'Preparing backup...':'Export MAYA Backup'} onPress={exportBackup} disabled={backupBusy}/>
+    </View>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Restore from JSON</Text>
+      <Text style={s.settingSub}>Paste the complete JSON backup text below. Restore replaces local phone data after your confirmation. Cloud account records are not changed.</Text>
+      <TextInput value={backupImportText} onChangeText={setBackupImportText} multiline autoCapitalize="none" placeholder="Paste MAYA backup JSON here..." placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:150,textAlignVertical:'top'}]}/>
+      <PrimaryButton title="Validate & Restore Backup" secondary onPress={importBackup} disabled={!backupImportText.trim()}/>
+    </View>
+    <View style={s.settingCard}><Text style={s.settingTitle}>Important</Text><Text style={s.settingSub}>Keep your backup somewhere private. It may contain personal conversations and notes. This feature restores local phone data only; it does not overwrite or merge Supabase cloud records.</Text></View>
   </ScrollView>;
 
   const characterScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="MAYA Character" sub="নিজের পছন্দমতো ব্যক্তিত্ব সাজাও" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>Character Name</Text><TextInput value={character.name} onChangeText={name=>setCharacter(old=>({...old,name}))} placeholder="MAYA" placeholderTextColor={C.muted} style={s.noteInput}/><Text style={s.settingTitle}>Conversation Style</Text><TextInput value={character.tone} onChangeText={tone=>setCharacter(old=>({...old,tone}))} placeholder="স্নেহশীল, স্বাভাবিক, বন্ধুত্বপূর্ণ" placeholderTextColor={C.muted} style={s.noteInput}/><Text style={s.settingTitle}>Custom Instructions</Text><TextInput value={character.instructions} onChangeText={instructions=>setCharacter(old=>({...old,instructions}))} multiline placeholder="MAYA কীভাবে কথা বলবে?" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:90,textAlignVertical:'top'}]}/><Text style={s.settingSub}>পরিবর্তনগুলো ফোনে সংরক্ষিত হবে এবং পরের Chatে ব্যবহার হবে।</Text></View></ScrollView>;
@@ -400,7 +449,7 @@ export default function App() {
 
   return <SafeAreaView style={s.safe}>
     <StatusBar barStyle="light-content" backgroundColor={C.bg}/>
-    <View style={s.appBody}>{screen==='chat'?chat:screen==='notes'?notesScreen:screen==='memory'?memory:screen==='settings'?settings:screen==='agent'?agent:screen==='vision'?vision:screen==='tools'?toolsScreen:screen==='character'?characterScreen:screen==='skills'?skillsScreen:screen==='world'?worldScreen:home}</View>
+    <View style={s.appBody}>{screen==='chat'?chat:screen==='notes'?notesScreen:screen==='memory'?memory:screen==='backup'?backupScreen:screen==='settings'?settings:screen==='agent'?agent:screen==='vision'?vision:screen==='tools'?toolsScreen:screen==='character'?characterScreen:screen==='skills'?skillsScreen:screen==='world'?worldScreen:home}</View>
     {screen!=='chat'?<View style={s.tabBar}>
       <Tab icon="⌂" label="Home" active={screen==='home'} onPress={()=>setScreen('home')}/>
       <Tab icon="✧" label="Chat" active={screen==='chat'} onPress={()=>setScreen('chat')}/>
