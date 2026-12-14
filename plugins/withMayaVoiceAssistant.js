@@ -218,7 +218,7 @@ function withMayaVoiceAssistant(config) {
         '  @ReactMethod fun addListener(eventName: String) {}',
         '  @ReactMethod fun removeListeners(count: Int) {}',
         '  private fun emit(name: String, params: WritableMap) { reactContext.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit(name, params) }',
-        '  override fun invalidate() { receiver?.let { try { reactContext.unregisterReceiver(it) } catch (_: Exception) {} }; receiver = null; super.invalidate() }',
+        '  override fun invalidate() { receiver?.let { try { reactContext.unregisterReceiver(it) } catch (_: Exception) {} }; receiver = null; try { reactContext.stopService(Intent(reactContext, MayaScreenCaptureService::class.java)) } catch (_: Exception) {}; super.invalidate() }',
         '}',
         '',
         'class MayaScreenCapturePackage : ReactPackage {',
