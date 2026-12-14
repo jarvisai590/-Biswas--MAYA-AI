@@ -9,6 +9,7 @@ MAYA is an Android-first AI companion with a matching responsive website.
 - Account-scoped cloud notes, user-added memories, Character profile and Skills settings (after the SQL setup below).
 - Local JSON backup and restore for chat, notes, memories, character, custom Markdown skills and voice preferences (Memory → Backup & Restore).
 - User-created Markdown skills with per-skill enable/disable, deletion, and safe prompt guidance in chat.
+- Optional foreground-only “Hey Maya” wake phrase session; not an always-on or lock-screen hotword.
 - Saved task macros that replay a task through MAYA Agent planning, with per-action confirmation.
 - Camera capture and user-selected gallery screenshots analyzed through Gemini Vision.
 - Agent task planning with explicit confirmation for allowlisted Android intents (dialer, SMS composer, selected apps and HTTPS URLs).
@@ -48,7 +49,7 @@ npx expo start
 The repository contains EAS preview APK configuration. APK creation and physical-device verification are separate steps and are intentionally not run as part of the current coding update.
 
 ## Known limitations before device acceptance
-- Live screen capture / continuous awareness and always-on wake word are not implemented.
+- Live screen capture / continuous awareness and always-on or lock-screen wake word are not implemented; the optional wake phrase works only while the app remains in the foreground.
 - The Agent only executes the allowlisted Android intents shown in the app, with a separate confirmation for each action; it is not unrestricted autonomous control.
 - Website Agent currently plans tasks; it does not control the user's phone.
 - Cross-device cloud features require the Supabase SQL setup and environment variables above.
