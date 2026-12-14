@@ -179,7 +179,8 @@ function withMayaVoiceAssistant(config) {
       ].join('\n'),
       'MayaScreenCaptureModule.kt': [
         'package ' + packageName, '', 'import android.content.BroadcastReceiver', 'import android.content.Context',
-        'import android.content.Intent', 'import android.content.IntentFilter', 'import android.os.Build',
+        'import android.content.Intent', 'import android.content.IntentFilter', 'import android.os.Build', 'import android.net.Uri',
+        'import android.provider.AlarmClock', 'import android.provider.Settings',
         'import com.facebook.react.ReactPackage', 'import com.facebook.react.bridge.Arguments',
         'import com.facebook.react.bridge.NativeModule', 'import com.facebook.react.bridge.Promise',
         'import com.facebook.react.bridge.ReactApplicationContext', 'import com.facebook.react.bridge.ReactContextBaseJavaModule',
