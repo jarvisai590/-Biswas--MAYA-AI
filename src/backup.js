@@ -34,6 +34,12 @@ function createMayaBackup(state, now = new Date()) {
     custom: item?.custom === true,
     instructions: item?.custom === true ? cleanText(item?.instructions, 1200) : ''
   })).filter(item => /^[a-z0-9_-]{1,40}$/i.test(item.id) && item.name);
+  const macros = (Array.isArray(state.macros) ? state.macros : []).slice(0, 50).map(item => ({
+    id: cleanText(item?.id, 60),
+    name: cleanText(item?.name, 60),
+    task: cleanText(item?.task, 1000),
+    createdAt: cleanDate(item?.createdAt, timestamp)
+  })).filter(item => /^[a-z0-9_-]{1,60}$/i.test(item.id) && item.name && item.task);
   const character = state.character && typeof state.character === 'object' ? {
     name: cleanText(state.character.name, 40),
     tone: cleanText(state.character.tone, 160),
@@ -49,6 +55,7 @@ function createMayaBackup(state, now = new Date()) {
       memories,
       character,
       skills,
+      macros,
       preferences: {
         voiceEnabled: state.voiceEnabled !== false,
         voiceLanguage: state.voiceLanguage === 'en-US' ? 'en-US' : 'bn-BD'
@@ -85,6 +92,12 @@ function parseMayaBackup(input, now = new Date()) {
     text: cleanText(item?.text, 2000),
     createdAt: cleanDate(item?.createdAt, timestamp)
   })).filter(item => item.text.trim());
+  const macros = (Array.isArray(data.macros) ? data.macros : []).slice(0, 50).map((item, index) => ({
+    id: 'backup-macro-' + now.getTime() + '-' + index,
+    name: cleanText(item?.name, 60),
+    task: cleanText(item?.task, 1000),
+    createdAt: cleanDate(item?.createdAt, timestamp)
+  })).filter(item => item.name && item.task);
   const rawCharacter = data.character && typeof data.character === 'object' ? data.character : {};
   const character = {
     name: cleanText(rawCharacter.name, 40),
@@ -106,6 +119,7 @@ function parseMayaBackup(input, now = new Date()) {
     memories,
     character,
     skills,
+    macros,
     preferences: {
       voiceEnabled: typeof rawPreferences.voiceEnabled === 'boolean' ? rawPreferences.voiceEnabled : undefined,
       voiceLanguage: rawPreferences.voiceLanguage === 'en-US' || rawPreferences.voiceLanguage === 'bn-BD' ? rawPreferences.voiceLanguage : undefined
