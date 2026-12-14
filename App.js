@@ -110,6 +110,9 @@ export default function App() {
   const [customSkillName,setCustomSkillName]=useState('');
   const [customSkillDescription,setCustomSkillDescription]=useState('');
   const [customSkillMarkdown,setCustomSkillMarkdown]=useState('');
+  const [macros,setMacros]=useState([]);
+  const [macroName,setMacroName]=useState('');
+  const [macroTask,setMacroTask]=useState('');
   const [backupImportText,setBackupImportText]=useState('');
   const [backupBusy,setBackupBusy]=useState(false);
   const [companionLoaded,setCompanionLoaded]=useState(false);
@@ -156,6 +159,8 @@ export default function App() {
     return()=>{alive=false;};
   },[]);
   useEffect(()=>{if(loaded)AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(messages.slice(-100))).catch(()=>{});},[messages,loaded]);
+  useEffect(()=>{AsyncStorage.getItem('@maya_macros_v1').then(raw=>{const parsed=JSON.parse(raw||'[]');if(Array.isArray(parsed))setMacros(parsed.slice(0,50));}).catch(()=>{});},[]);
+  useEffect(()=>{AsyncStorage.setItem('@maya_macros_v1',JSON.stringify(macros.slice(0,50))).catch(()=>{});},[macros]);
   useEffect(()=>{(async()=>{try{const raw=await AsyncStorage.getItem(NOTES_KEY);if(raw){const parsed=JSON.parse(raw);if(Array.isArray(parsed))setNotes(parsed);}}catch(e){}finally{setNotesLoaded(true);}})();},[]);
   useEffect(()=>{if(notesLoaded)AsyncStorage.setItem(NOTES_KEY,JSON.stringify(notes)).catch(()=>{});},[notes,notesLoaded]);
   useEffect(()=>{(async()=>{try{const raw=await AsyncStorage.getItem('@maya_character_v1');if(raw)setCharacter({...DEFAULT_CHARACTER,...JSON.parse(raw)});const sr=await AsyncStorage.getItem('@maya_skills_v1');if(sr)setSkills(JSON.parse(sr));const mr=await AsyncStorage.getItem('@maya_memories_v1');if(mr)setSavedMemories(JSON.parse(mr));}catch(e){setLastError('MAYA profile load হয়নি: '+(e.message||''));}finally{setCompanionLoaded(true);}})();},[]);
@@ -177,6 +182,24 @@ export default function App() {
     setSkills(old=>[...old,{id,name,description:customSkillDescription.trim().slice(0,200)||'User-created Markdown skill',instructions,enabled:true,custom:true}]);
     setCustomSkillName('');setCustomSkillDescription('');setCustomSkillMarkdown('');
     Alert.alert('Custom Skill added','Skillটি চালু হয়েছে। পরবর্তী chat-এ MAYA এটি নির্দেশনা হিসেবে ব্যবহার করবে।');
+  };
+  const addMacro=()=>{
+    const name=macroName.trim();
+    const task=macroTask.trim();
+    if(!name||!task){Alert.alert('Macro details needed','Macro-এর নাম ও কাজের নির্দেশনা দুটোই লিখো।');return;}
+    if(name.length>60||task.length>1000){Alert.alert('Macro too long','নাম সর্বোচ্চ ৬০ এবং নির্দেশনা সর্বোচ্চ ১০০০ অক্ষর হতে পারবে।');return;}
+    setMacros(old=>[{id:'macro-'+Date.now(),name,task,createdAt:new Date().toISOString()},...old].slice(0,50));
+    setMacroName('');setMacroTask('');
+    Alert.alert('Macro saved','Macroটি সংরক্ষিত হয়েছে। Run করলে MAYA Agent একটি পরিকল্পনা তৈরি করবে; প্রতিটি Phone Action-এর আগে আলাদা অনুমতি লাগবে।');
+  };
+  const deleteMacro=(id)=>Alert.alert('Delete Macro?','এই Macro মুছে যাবে।',[{text:'Cancel',style:'cancel'},{text:'Delete',style:'destructive',onPress:()=>setMacros(old=>old.filter(item=>item.id!==id))}]);
+  const runMacro=async(macro)=>{
+    if(!skillEnabled('agent')){Alert.alert('Agent skill বন্ধ','Skills থেকে Agent চালু করো।');return;}
+    if(agentBusy)return;
+    setAgentTask(macro.task);setAgentPlan(null);setAgentCompletedSteps([]);setScreen('agent');setAgentBusy(true);
+    try{const result=await planTask(macro.task);setAgentPlan({...result.plan,execution:result.execution});}
+    catch(e){Alert.alert('Macro চালানো যায়নি',e.message||'আবার চেষ্টা করো।');}
+    finally{setAgentBusy(false);}
   };
   const deleteCustomSkill=(id)=>{
     Alert.alert('Delete this Skill?','এই custom skill এবং এর instructions মুছে যাবে।',[{text:'Cancel',style:'cancel'},{text:'Delete',style:'destructive',onPress:()=>setSkills(old=>old.filter(item=>item.id!==id))}]);
@@ -465,6 +488,7 @@ export default function App() {
       <PrimaryButton title="Create Custom Skill +" onPress={addCustomSkill} disabled={!customSkillName.trim()||!customSkillMarkdown.trim()}/>
     </View>
     <View style={s.settingCard}>
+      <PrimaryButton title="Open My Macros" secondary onPress={()=>setScreen('macros')}/>
       <Text style={s.settingTitle}>Manage Skills</Text>
       {skills.map(skill=><View key={skill.id} style={{paddingVertical:13,borderBottomWidth:1,borderBottomColor:C.line,flexDirection:'row',alignItems:'center',gap:12}}>
         <Pressable onPress={()=>setSkills(old=>old.map(item=>item.id===skill.id?{...item,enabled:!item.enabled}:item))} style={{flex:1,flexDirection:'row',alignItems:'center',gap:12}}>
@@ -475,6 +499,29 @@ export default function App() {
       </View>)}
       <Text style={s.settingSub}>এখানে বন্ধ করা দক্ষতা chat context-এ পাঠানো হবে না। Phone Actions, calls ও SMS-এর আগে আলাদা অনুমতি প্রয়োজন থাকবে।</Text>
     </View>
+  </ScrollView>;
+
+  const macrosScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled">
+    <Header title="My Macros" sub="Save and replay multi-step task requests" onBack={()=>setScreen('skills')}/>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Create a Macro</Text>
+      <Text style={s.settingSub}>একটি নাম ও কাজের নির্দেশনা সংরক্ষণ করো। Run চাপলে MAYA Agent নতুন পরিকল্পনা তৈরি করবে; কোনো ফোন বা ওয়েব action নিজে থেকে চালাবে না।</Text>
+      <TextInput value={macroName} onChangeText={setMacroName} placeholder="Macro name" placeholderTextColor={C.muted} style={s.noteInput} maxLength={60}/>
+      <TextInput value={macroTask} onChangeText={setMacroTask} multiline placeholder="যেমন: WhatsApp খোলার পরিকল্পনা করো এবং আমার দেওয়া নির্দেশনা অনুযায়ী কাজ সাজাও" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:100,textAlignVertical:'top'}]} maxLength={1000}/>
+      <PrimaryButton title="Save Macro +" onPress={addMacro} disabled={!macroName.trim()||!macroTask.trim()}/>
+    </View>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Saved Macros ({macros.length}/50)</Text>
+      {macros.length===0?<Text style={s.settingSub}>এখনো কোনো Macro তৈরি করা হয়নি।</Text>:macros.map(item=><View key={item.id} style={{paddingVertical:13,borderBottomWidth:1,borderBottomColor:C.line,gap:8}}>
+        <Text style={s.settingTitle}>{item.name}</Text>
+        <Text style={s.settingSub}>{item.task}</Text>
+        <View style={{flexDirection:'row',gap:8}}>
+          <View style={{flex:1}}><PrimaryButton title="Run with Agent" small onPress={()=>runMacro(item)}/></View>
+          <PrimaryButton title="Delete" small secondary onPress={()=>deleteMacro(item.id)}/>
+        </View>
+      </View>)}
+    </View>
+    <View style={s.settingCard}><Text style={s.settingTitle}>Safety</Text><Text style={s.settingSub}>Macro শুধু Agent plan তৈরি করে। Dialer, SMS composer, app launch বা HTTPS navigation-এর আগে MAYA আলাদা confirmation দেখাবে। অজানা কাজ পরিকল্পনা হিসেবেই থাকবে।</Text></View>
   </ScrollView>;
 
   const worldScreen=<ScrollView contentContainerStyle={s.pageContent}><Header title="Your World" sub="Your daily dashboard" onBack={()=>setScreen('home')}/><View style={s.heroCard}><Text style={s.heroTiny}>TODAY IN YOUR WORLD</Text><Text style={s.heroTitle}>{new Date().toLocaleDateString('bn-BD',{weekday:'long'})}</Text><Text style={s.heroCopy}>{new Date().toLocaleDateString('bn-BD',{day:'numeric',month:'long',year:'numeric'})}</Text><Text style={s.settingSub}>তোমার Notes: {notes.length}টি · সংরক্ষিত Memory: {savedMemories.length}টি</Text></View><View style={s.settingCard}><Text style={s.settingTitle}>Daily Reminder</Text><Text style={s.settingSub}>সকাল ৯টার স্থানীয় notification</Text><PrimaryButton title={notificationOn?'Reminder বন্ধ করো':'Reminder চালু করো'} secondary onPress={notificationOn?disableReminder:enableReminder}/></View><View style={s.settingCard}><Text style={s.settingTitle}>Quick Access</Text><PrimaryButton title="My Notes দেখো" onPress={()=>setScreen('notes')}/><PrimaryButton title="Memory দেখো" secondary onPress={()=>setScreen('memory')}/><PrimaryButton title="MAYA-র সঙ্গে কথা বলো" secondary onPress={()=>setScreen('chat')}/></View></ScrollView>;
@@ -493,7 +540,7 @@ export default function App() {
 
   return <SafeAreaView style={s.safe}>
     <StatusBar barStyle="light-content" backgroundColor={C.bg}/>
-    <View style={s.appBody}>{screen==='chat'?chat:screen==='notes'?notesScreen:screen==='memory'?memory:screen==='backup'?backupScreen:screen==='settings'?settings:screen==='agent'?agent:screen==='vision'?vision:screen==='tools'?toolsScreen:screen==='character'?characterScreen:screen==='skills'?skillsScreen:screen==='world'?worldScreen:home}</View>
+    <View style={s.appBody}>{screen==='chat'?chat:screen==='notes'?notesScreen:screen==='memory'?memory:screen==='backup'?backupScreen:screen==='macros'?macrosScreen:screen==='settings'?settings:screen==='agent'?agent:screen==='vision'?vision:screen==='tools'?toolsScreen:screen==='character'?characterScreen:screen==='skills'?skillsScreen:screen==='world'?worldScreen:home}</View>
     {screen!=='chat'?<View style={s.tabBar}>
       <Tab icon="⌂" label="Home" active={screen==='home'} onPress={()=>setScreen('home')}/>
       <Tab icon="✧" label="Chat" active={screen==='chat'} onPress={()=>setScreen('chat')}/>
