@@ -44,7 +44,7 @@ function withMayaVoiceAssistant(config) {
     if (!source.includes(importLine)) source = source.replace(/^(package [^\n]+\n)/m, '$1\n' + importLine + '\n');
     const marker = /PackageList\(this\)\.packages\.apply\s*\{/;
     if (!marker.test(source)) throw new Error('MAYA: Could not find PackageList(this).packages.apply in MainApplication.kt');
-    source = source.replace(marker, (match) => match + '\n        add(MayaScreenCapturePackage())');
+    if (!source.includes('add(MayaScreenCapturePackage())')) source = source.replace(marker, (match) => match + '\n        add(MayaScreenCapturePackage())');
     mod.modResults.contents = source;
     return mod;
   });
