@@ -55,3 +55,8 @@ test('restore bounds record counts and removes invalid records', () => {
 test('restore rejects oversized payloads', () => {
   assert.throws(() => parseMayaBackup(' '.repeat(2 * 1024 * 1024 + 1)), /2 MB/);
 });
+
+
+test('export rejects backups larger than the restore limit', () => {
+  assert.throws(() => createMayaBackup({ messages: [{ from: 'you', text: 'x'.repeat(8000) }], notes: Array.from({ length: 200 }, () => ({ title: 'N', content: 'y'.repeat(10000) })) }), /2 MB/);
+});
