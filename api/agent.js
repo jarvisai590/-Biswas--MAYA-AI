@@ -86,3 +86,5 @@ module.exports = async function handler(req, res) {
     return send(res, 502, { error: 'Could not reach the AI service. Please try again.' });
   }
 };
+
+module.exports.cleanPlan = cleanPlan;
