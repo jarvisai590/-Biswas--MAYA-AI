@@ -422,7 +422,7 @@ export default function App() {
     </View>
     <View style={s.settingCard}>
       <Text style={s.settingTitle}>Restore from JSON</Text>
-      <Text style={s.settingSub}>Paste the complete JSON backup text below. Restore replaces local phone data after your confirmation. Cloud account records are not changed.</Text>
+      <Text style={s.settingSub}>Paste the complete JSON backup text below. Restore replaces local phone data after your confirmation. Chat, Notes and Memories are not written to Cloud; Character and Skills may sync through your existing account settings.</Text>
       <TextInput value={backupImportText} onChangeText={setBackupImportText} multiline autoCapitalize="none" placeholder="Paste MAYA backup JSON here..." placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:150,textAlignVertical:'top'}]}/>
       <PrimaryButton title="Validate & Restore Backup" secondary onPress={importBackup} disabled={!backupImportText.trim()}/>
     </View>
