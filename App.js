@@ -109,6 +109,8 @@ export default function App() {
   const [visionResult,setVisionResult]=useState('');
   const [visionQuestion,setVisionQuestion]=useState('');
   const [phoneNumber,setPhoneNumber]=useState('');
+  const [alarmTime,setAlarmTime]=useState('07:00');
+  const [timerMinutes,setTimerMinutes]=useState('10');
   const [smsMessage,setSmsMessage]=useState('');
   const [listening,setListening]=useState(false);
   const [wakeWordOn,setWakeWordOn]=useState(false);
@@ -349,7 +351,7 @@ export default function App() {
     if(command==='stop'||command==='stop listening'||command==='বন্ধ করো'||command==='থামো'){stopVoiceInput();return;}
     const deviceAction=parseVoiceDeviceCommand(spoken);
     if(deviceAction){
-      const title=deviceAction.type==='open_app'?deviceAction.value+' খুলবে?':deviceAction.type==='dial'?'এই নম্বরে কল করার জন্য Dialer খুলবে?':'এই SMS বার্তাটি Messages অ্যাপে খুলবে?';
+      const title=deviceAction.type==='open_app'?deviceAction.value+' খুলবে?':deviceAction.type==='dial'?'এই নম্বরে কল করার জন্য Dialer খুলবে?':deviceAction.type==='sms'?'এই SMS বার্তাটি Messages অ্যাপে খুলবে?':deviceAction.type==='set_alarm'?'Clock-এ Alarm review করবে?':deviceAction.type==='set_timer'?'Clock-এ Timer review করবে?':'Android Settings খুলবে?';
       confirmDeviceAction(deviceAction,title);
       return;
     }
@@ -585,7 +587,43 @@ export default function App() {
     </View>
   </ScrollView>;
 
-  const toolsScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="Phone Actions" sub="Your approval is required before every action" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>Phone Number</Text><TextInput value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" placeholder="+8801XXXXXXXXX" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title="Open Number in Dialer" onPress={()=>confirmDeviceAction({type:'dial',value:phoneNumber},'ডায়ালার খুলবে?')}/><Text style={s.settingSub}>এটি শুধু Android dialer খুলবে। কল করতে হলে dialer-এ নিজে Call চাপবে।</Text><Text style={s.settingTitle}>SMS Message</Text><TextInput value={smsMessage} onChangeText={setSmsMessage} multiline placeholder="যে বার্তা পাঠাতে চাও..." placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:76,textAlignVertical:'top'}]}/><PrimaryButton title="Open SMS Composer" secondary onPress={()=>confirmDeviceAction({type:'sms',value:phoneNumber,message:smsMessage},'SMS তৈরি করবে?')}/><Text style={s.settingSub}>SMS অ্যাপে বার্তা বসবে; পাঠানোর আগে নিজে দেখে Send চাপবে।</Text></View><View style={s.settingCard}><Text style={s.settingTitle}>Open Apps & Services</Text><Text style={s.settingSub}>ইনস্টল করা থাকলে সংশ্লিষ্ট অ্যাপ খুলতে পারে, নইলে ওয়েবসাইট খুলবে।</Text><View style={{gap:8}}>{['youtube','whatsapp','instagram','telegram','maps','chrome','facebook','gmail'].map(name=><PrimaryButton key={name} small secondary title={name[0].toUpperCase()+name.slice(1)} onPress={()=>openAppShortcut(name)}/>)}</View></View><View style={s.settingCard}><Text style={s.settingTitle}>Safety</Text><Text style={s.settingSub}>MAYA নীরবে কল করে না, SMS পাঠায় না, এবং তোমার অনুমতি ছাড়া অ্যাপ খোলে না। এই ফিচারগুলো Android-এর নিজস্ব dialer/SMS composer ও HTTPS app links ব্যবহার করে।</Text></View></ScrollView>;
+  const toolsScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled">
+    <Header title="Phone Actions" sub="Your approval is required before every action" onBack={()=>setScreen('home')}/>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Phone Number</Text>
+      <TextInput value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" placeholder="+8801XXXXXXXXX" placeholderTextColor={C.muted} style={s.noteInput}/>
+      <PrimaryButton title="Open Number in Dialer" onPress={()=>confirmDeviceAction({type:'dial',value:phoneNumber},'ডায়ালার খুলবে?')}/>
+      <Text style={s.settingSub}>এটি শুধু Android dialer খুলবে। কল করতে হলে dialer-এ নিজে Call চাপবে।</Text>
+      <Text style={s.settingTitle}>SMS Message</Text>
+      <TextInput value={smsMessage} onChangeText={setSmsMessage} multiline placeholder="যে বার্তা পাঠাতে চাও..." placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:76,textAlignVertical:'top'}]}/>
+      <PrimaryButton title="Open SMS Composer" secondary onPress={()=>confirmDeviceAction({type:'sms',value:phoneNumber,message:smsMessage},'SMS তৈরি করবে?')}/>
+      <Text style={s.settingSub}>SMS অ্যাপে বার্তা বসবে; পাঠানোর আগে নিজে দেখে Send চাপবে।</Text>
+    </View>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Alarm & Timer</Text>
+      <Text style={s.settingSub}>Android Clock app-এ review screen খুলবে। MAYA নিজে Alarm Save বা Timer Start করবে না।</Text>
+      <TextInput value={alarmTime} onChangeText={setAlarmTime} placeholder="HH:MM (24-hour)" placeholderTextColor={C.muted} style={s.noteInput}/>
+      <PrimaryButton title="Set Alarm in Clock" onPress={()=>confirmDeviceAction({type:'set_alarm',value:alarmTime,message:'MAYA alarm'},'Clock-এ Alarm review করবে?')}/>
+      <TextInput value={timerMinutes} onChangeText={setTimerMinutes} keyboardType="number-pad" placeholder="Timer minutes" placeholderTextColor={C.muted} style={s.noteInput}/>
+      <PrimaryButton title="Set Timer in Clock" secondary onPress={()=>confirmDeviceAction({type:'set_timer',value:String(Number(timerMinutes)*60),message:'MAYA timer'},'Clock-এ Timer review করবে?')}/>
+      <Text style={s.settingSub}>Voice examples: “Set alarm for 7:30 PM”, “সকাল ৭টায় অ্যালার্ম দাও”, “Set timer for 10 minutes”.</Text>
+    </View>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Android Settings</Text>
+      <Text style={s.settingSub}>এই shortcuts শুধু Android Settings পেজ খুলবে। কোনো permission নিজে থেকে চালু করবে না।</Text>
+      <PrimaryButton title="General Settings" secondary onPress={()=>confirmDeviceAction({type:'open_settings',value:'general'},'Android Settings খুলবে?')}/>
+      <PrimaryButton title="Accessibility Settings" secondary onPress={()=>confirmDeviceAction({type:'open_settings',value:'accessibility'},'Accessibility Settings খুলবে?')}/>
+      <PrimaryButton title="Notification Settings" secondary onPress={()=>confirmDeviceAction({type:'open_settings',value:'notifications'},'Notification Settings খুলবে?')}/>
+      <PrimaryButton title="Default Apps Settings" secondary onPress={()=>confirmDeviceAction({type:'open_settings',value:'default_apps'},'Default Apps Settings খুলবে?')}/>
+      <PrimaryButton title="MAYA App Settings" secondary onPress={()=>confirmDeviceAction({type:'open_settings',value:'app'},'MAYA App Settings খুলবে?')}/>
+    </View>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Open Apps & Services</Text>
+      <Text style={s.settingSub}>ইনস্টল করা থাকলে সংশ্লিষ্ট অ্যাপ খুলতে পারে, নইলে ওয়েবসাইট খুলবে।</Text>
+      <View style={{gap:8}}>{['youtube','whatsapp','instagram','telegram','maps','chrome','facebook','gmail'].map(name=><PrimaryButton key={name} small secondary title={name[0].toUpperCase()+name.slice(1)} onPress={()=>openAppShortcut(name)}/>)}</View>
+    </View>
+    <View style={s.settingCard}><Text style={s.settingTitle}>Safety</Text><Text style={s.settingSub}>MAYA নীরবে কল করে না, SMS পাঠায় না, Alarm Save বা Timer Start করে না। সব কাজের আগে confirmation দেখায়; Clock ও Settings-এর কাজ Android নিজে পরিচালনা করে।</Text></View>
+  </ScrollView>;
 
   const memory=<ScrollView contentContainerStyle={s.pageContent}>
     <Header title="Memory" sub="Things you choose to remember" onBack={()=>setScreen('home')}/>
