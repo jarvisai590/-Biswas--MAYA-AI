@@ -13,7 +13,7 @@ import { cloudReady, supabase, signIn, signUp, signOut, syncChat, loadCloudChat,
 import { planTask, runSubAgents as runSubAgentAnalysis } from './src/agent';
 import { DEFAULT_CHARACTER, DEFAULT_SKILLS, buildCompanionContext } from './src/companion';
 import { executeDeviceAction, describeDeviceAction } from './src/deviceActions';
-import { parseVoiceDeviceCommand, normalizeVoiceText } from './src/voiceCommands';
+import { parseVoiceDeviceCommand, extractWakePhraseCommand } from './src/voiceCommands';
 import { createMayaBackup, parseMayaBackup } from './src/backup';
 
 const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.vercel.app').replace(/\/$/, '');
@@ -163,11 +163,9 @@ export default function App() {
       if(!transcript)return;
       setMessage(transcript);
       if(wakeWordModeRef.current){
-        const normalized=normalizeVoiceText(transcript);
-        const phrases=['hey maya','hello maya','হেই মায়া','হ্যালো মায়া','এই মায়া'];
-        const phrase=phrases.find(item=>normalized.includes(item));
-        if(phrase){
-          wakeWordPendingCommandRef.current=normalized.slice(normalized.indexOf(phrase)+phrase.length).trim();
+        const wake=extractWakePhraseCommand(transcript);
+        if(wake){
+          wakeWordPendingCommandRef.current=wake.command;
           wakeWordDetectedRef.current=true;
           voiceTranscriptRef.current='';
           try{ExpoSpeechRecognitionModule.stop();}catch(e){}
