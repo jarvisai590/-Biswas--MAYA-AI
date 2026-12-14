@@ -7,7 +7,8 @@ MAYA is an Android-first AI companion with a matching responsive website.
 - Bengali speech recognition and ElevenLabs multilingual voice output.
 - Supabase email authentication and account-scoped cloud chat history.
 - Account-scoped cloud notes, user-added memories, Character profile and Skills settings (after the SQL setup below).
-- Local JSON backup and restore for chat, notes, memories, character, skills and voice preferences (Memory → Backup & Restore).
+- Local JSON backup and restore for chat, notes, memories, character, custom Markdown skills and voice preferences (Memory → Backup & Restore).
+- User-created Markdown skills with per-skill enable/disable, deletion, and safe prompt guidance in chat.
 - Camera capture and user-selected gallery screenshots analyzed through Gemini Vision.
 - Agent task planning with explicit confirmation for allowlisted Android intents (dialer, SMS composer, selected apps and HTTPS URLs).
 - Daily local reminder notification and a Your World dashboard.
