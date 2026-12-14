@@ -14,8 +14,8 @@ function cleanDate(value, fallback) {
 function createMayaBackup(state, now = new Date()) {
   const timestamp = now.toISOString();
   const messages = (Array.isArray(state.messages) ? state.messages : [])
-    .slice(-100)
     .filter(item => item && (item.from === 'you' || item.from === 'maya') && typeof item.text === 'string')
+    .slice(-100)
     .map(item => ({ from: item.from, text: cleanText(item.text, 8000) }));
   const notes = (Array.isArray(state.notes) ? state.notes : []).slice(0, 200).map(item => ({
     title: cleanText(item?.title, 160),
@@ -56,8 +56,9 @@ function createMayaBackup(state, now = new Date()) {
 }
 
 function parseMayaBackup(input, now = new Date()) {
-  if (typeof input !== 'string' || !input.trim()) throw new Error('Backup JSON খালি।');
+  if (typeof input !== 'string') throw new Error('Backup JSON খালি।');
   if (input.length > MAX_BACKUP_CHARS) throw new Error('Backup 2 MB-এর বেশি; ছোট backup ব্যবহার করো।');
+  if (!input.trim()) throw new Error('Backup JSON খালি।');
   let parsed;
   try { parsed = JSON.parse(input); } catch { throw new Error('JSON format সঠিক নয়।'); }
   if (!parsed || parsed.format !== FORMAT || parsed.version !== VERSION || !parsed.data || typeof parsed.data !== 'object') {
@@ -65,8 +66,9 @@ function parseMayaBackup(input, now = new Date()) {
   }
   const data = parsed.data;
   const timestamp = now.toISOString();
-  const messages = (Array.isArray(data.messages) ? data.messages : []).slice(-100)
+  const messages = (Array.isArray(data.messages) ? data.messages : [])
     .filter(item => item && (item.from === 'you' || item.from === 'maya') && typeof item.text === 'string')
+    .slice(-100)
     .map(item => ({ from: item.from, text: cleanText(item.text, 8000) }));
   const notes = (Array.isArray(data.notes) ? data.notes : []).slice(0, 200).map((item, index) => ({
     id: 'backup-note-' + now.getTime() + '-' + index,
