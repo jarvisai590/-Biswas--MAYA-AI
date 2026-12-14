@@ -11,11 +11,16 @@ export const DEFAULT_SKILLS = [
  { id:'reminders',name:'রিমাইন্ডার',description:'স্থানীয় notification reminder',enabled:true }
 ];
 export function buildCompanionContext(character,skills,memories){
+ const enabled = (Array.isArray(skills)?skills:[]).filter(item=>item?.enabled).slice(0,20);
  return {
   name:String(character?.name||'MAYA').slice(0,40),
   tone:String(character?.tone||'').slice(0,160),
   instructions:String(character?.instructions||'').slice(0,500),
-  skills:(Array.isArray(skills)?skills:[]).filter(item=>item?.enabled).map(item=>item.name).slice(0,20),
+  skills:enabled.map(item=>({id:String(item.id||'').slice(0,60),name:String(item.name||'').slice(0,80),enabled:true})),
+  skillInstructions:enabled.filter(item=>item.custom===true&&typeof item.instructions==='string').slice(0,5).map(item=>({
+   name:String(item.name||'Custom Skill').slice(0,60),
+   instructions:item.instructions.slice(0,1200)
+  })),
   memories:(Array.isArray(skills)&&skills.some(item=>item?.id==='memory'&&item.enabled)?(Array.isArray(memories)?memories:[]):[]).map(item=>item?.text).filter(Boolean).slice(0,12)
  };
 }
