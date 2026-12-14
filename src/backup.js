@@ -55,6 +55,7 @@ function createMayaBackup(state, now = new Date()) {
       memories,
       character,
       skills,
+      macros,
       preferences: {
         voiceEnabled: state.voiceEnabled !== false,
         voiceLanguage: state.voiceLanguage === 'en-US' ? 'en-US' : 'bn-BD'
@@ -118,6 +119,7 @@ function parseMayaBackup(input, now = new Date()) {
     memories,
     character,
     skills,
+    macros,
     preferences: {
       voiceEnabled: typeof rawPreferences.voiceEnabled === 'boolean' ? rawPreferences.voiceEnabled : undefined,
       voiceLanguage: rawPreferences.voiceLanguage === 'en-US' || rawPreferences.voiceLanguage === 'bn-BD' ? rawPreferences.voiceLanguage : undefined
