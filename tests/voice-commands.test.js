@@ -46,3 +46,20 @@ test('detects English and Bengali wake phrases and extracts a following command'
   assert.deepEqual(extractWakePhraseCommand('হ্যালো মায়া ইউটিউব খোলো'), { phrase: 'হ্যালো মায়া', command: 'ইউটিউব খোলো' });
   assert.deepEqual(extractWakePhraseCommand('আমি মায়ার সাথে কথা বলছি'), null);
 });
+
+test('recognizes explicit Android settings destinations', () => {
+  assert.deepEqual(parseVoiceDeviceCommand('open accessibility settings'), { type: 'open_settings', value: 'accessibility' });
+  assert.deepEqual(parseVoiceDeviceCommand('ফোনের সেটিংস খোলো'), { type: 'open_settings', value: 'general' });
+});
+
+test('recognizes English and Bengali alarm times', () => {
+  assert.deepEqual(parseVoiceDeviceCommand('set alarm for 7:30 pm'), { type: 'set_alarm', value: '19:30', message: 'MAYA alarm' });
+  assert.deepEqual(parseVoiceDeviceCommand('সকাল ৭টায় অ্যালার্ম দাও'), { type: 'set_alarm', value: '07:00', message: 'MAYA alarm' });
+  assert.deepEqual(parseVoiceDeviceCommand('রাত ১২টায় অ্যালার্ম দাও'), { type: 'set_alarm', value: '00:00', message: 'MAYA alarm' });
+});
+
+test('recognizes English and Bengali timer durations and rejects excessive values', () => {
+  assert.deepEqual(parseVoiceDeviceCommand('set timer for 10 minutes'), { type: 'set_timer', value: '600', message: 'MAYA timer' });
+  assert.deepEqual(parseVoiceDeviceCommand('১০ মিনিটের টাইমার দাও'), { type: 'set_timer', value: '600', message: 'MAYA timer' });
+  assert.equal(parseVoiceDeviceCommand('set timer for 25 hours'), null);
+});
