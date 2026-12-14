@@ -423,21 +423,24 @@ export default function App() {
   const chooseVisionImage=async(source)=>{
     if(!skillEnabled('vision')){Alert.alert('Visual Hub skill বন্ধ','Skills থেকে Visual Hub চালু করো।');return;}
     try{
-      if(source==='camera'){
+      const usesCamera=source==='camera'||source==='mood';
+      if(usesCamera){
         const permission=await ImagePicker.requestCameraPermissionsAsync();
         if(!permission.granted){Alert.alert('ক্যামেরা অনুমতি প্রয়োজন','Android Settings থেকে MAYA-কে ক্যামেরা অনুমতি দাও।');return;}
       }else{
         const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
         if(!permission.granted){Alert.alert('ছবির অনুমতি প্রয়োজন','স্ক্রিনশট বাছাই করতে photo permission দাও।');return;}
       }
-      const result=source==='camera'
+      const result=usesCamera
         ?await ImagePicker.launchCameraAsync({mediaTypes:['images'],base64:true,quality:0.65})
         :await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],base64:true,quality:0.65});
       if(result.canceled||!result.assets?.[0])return;
       const asset=result.assets[0];
       if(!asset.base64){Alert.alert('ছবি পড়া যায়নি','আবার ছবি বেছে নাও।');return;}
       setVisionImage(asset.uri);setVisionResult('');setVisionBusy(true);
-      const response=await fetch(API_URL+'/api/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:asset.base64,mimeType:asset.mimeType||'image/jpeg',prompt:visionQuestion.trim()||(source==='camera'?'এই ছবিটি বাংলায় বিস্তারিত বর্ণনা করো। গুরুত্বপূর্ণ বস্তু, লেখা এবং দৃশ্যমান তথ্য বলো।':'এই স্ক্রিনশট/ছবিটি বাংলায় বিশ্লেষণ করো। দৃশ্যমান লেখা, অ্যাপের অবস্থা ও ব্যবহারকারীর পরবর্তী নিরাপদ পদক্ষেপ ব্যাখ্যা করো।')})});
+      const moodPrompt='The user explicitly requested a one-time, consented mood check from this photo. Reply in Bengali. If a face is clearly visible, describe only observable facial expression cues such as smiling, frowning, or neutral, and state that this is uncertain and cannot reveal the person’s true inner feelings. Do not infer identity, personality, mental health, diagnosis, or sensitive traits. If no clear face is visible, say you cannot assess expression. Be gentle and ask the user how they actually feel. Additional user context: '+(visionQuestion.trim()||'None provided.');
+      const prompt=source==='mood'?moodPrompt:(visionQuestion.trim()||(source==='camera'?'এই ছবিটি বাংলায় বিস্তারিত বর্ণনা করো। গুরুত্বপূর্ণ বস্তু, লেখা এবং দৃশ্যমান তথ্য বলো।':'এই স্ক্রিনশট/ছবিটি বাংলায় বিশ্লেষণ করো। দৃশ্যমান লেখা, অ্যাপের অবস্থা ও ব্যবহারকারীর পরবর্তী নিরাপদ পদক্ষেপ ব্যাখ্যা করো।'));
+      const response=await fetch(API_URL+'/api/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:asset.base64,mimeType:asset.mimeType||'image/jpeg',prompt})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'ছবি বিশ্লেষণ করা যায়নি');
       setVisionResult(data.answer||'কোনো বিশ্লেষণ পাওয়া যায়নি।');
     }catch(e){Alert.alert('বিশ্লেষণ ব্যর্থ',e.message||'আবার চেষ্টা করো।');}
@@ -563,6 +566,8 @@ export default function App() {
       <Text style={s.settingSub}>ক্যামেরা দিয়ে নতুন ছবি তুলতে পারো, অথবা Gallery থেকে আগে নেওয়া স্ক্রিনশট বেছে নিতে পারো। বিশ্লেষণের আগে ছবিটি Gemini সার্ভারে পাঠানো হবে।</Text>
       <TextInput value={visionQuestion} onChangeText={setVisionQuestion} placeholder="ছবিটি সম্পর্কে কী জানতে চাও? (ঐচ্ছিক)" placeholderTextColor={C.muted} style={s.noteInput}/>
       <PrimaryButton title="Take a Photo" onPress={()=>chooseVisionImage('camera')}/>
+      <PrimaryButton title="Maya Mood Check — One Photo" secondary onPress={()=>chooseVisionImage('mood')}/>
+      <Text style={s.settingSub}>একটি সম্মতিপ্রাপ্ত ছবি থেকে শুধু দৃশ্যমান মুখের অভিব্যক্তি সম্পর্কে আনুমানিক ধারণা দেওয়া হবে। এটি প্রকৃত অনুভূতি বা মানসিক অবস্থা নির্ভুলভাবে জানে না; ছবি Gemini-তে পাঠানো হবে।</Text>
       <PrimaryButton title="Choose from Gallery" secondary onPress={()=>chooseVisionImage('gallery')}/>
       {visionBusy?<View style={{padding:16,alignItems:'center'}}><ActivityIndicator color={C.mint}/><Text style={s.settingSub}>MAYA is analysing the image...</Text></View>:null}
       {visionImage?<Image source={{uri:visionImage}} style={{width:'100%',height:210,borderRadius:14,resizeMode:'contain',backgroundColor:C.bg}}/>:null}
