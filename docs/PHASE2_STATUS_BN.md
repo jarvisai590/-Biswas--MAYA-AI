@@ -17,7 +17,7 @@
 ## সীমা ও পরবর্তী native Android কাজ
 
 - **Wake Phrase (partial):** Settings থেকে ব্যবহারকারী চাইলে MAYA app foreground-এ থাকা অবস্থায় “Hey Maya” / “Hello Maya” / “হ্যালো মায়া” শোনার একটি opt-in speech-recognition session চালু করতে পারে। phrase শনাক্ত হলে একবারের command capture হয় এবং listener বন্ধ হয়। এটি Android system hotword detector নয়; screen lock, background, reboot বা সবসময় শোনার নিশ্চয়তা দেয় না। পূর্ণ always-on wake word এখনো অসম্পূর্ণ।
-- **Live Screen Awareness:** অন্য অ্যাপের স্ক্রিন ক্রমাগত দেখা/পড়া এখনো নেই। ব্যবহারকারী নিজে screenshot নিয়ে Visual Hub-এ দিলে সেটি বিশ্লেষণ করা যায়। Live capture-এর জন্য Android MediaProjection consent flow এবং foreground service-সহ native implementation প্রয়োজন।
+- **Live Screen Awareness (code implemented; device test pending):** Visual Hub থেকে Start Screen Sharing চাপলে Android MediaProjection system consent prompt দেখায়। সম্মতি দিলে foreground notification-সহ native service low-resolution frame নেয়; MAYA কেবল ব্যবহারকারী Analyze Current Screen চাপলে frame Gemini Vision-এ পাঠায়। Stop button বা notification action দিয়ে sharing বন্ধ করা যায়। Android 10/TECNO-তে permission, notification, rotation, stop এবং battery আচরণ হাতে পরীক্ষা করতে হবে।
 - **WhatsApp / Instagram automation:** অ্যাপ বা তাদের public share link খোলা যায়; ব্যক্তিগত message পড়া, স্বয়ংক্রিয়ভাবে পাঠানো, account scraping বা গোপন নিয়ন্ত্রণ নেই।
 - **Browser Agent:** অনুমোদিত HTTPS URL browser-এ খোলে; ওয়েবসাইটে login করে form পূরণ, click বা multi-page workflow এখনো বাস্তবায়িত নয়।
 - **Sub-agents:** তিনটি independent Gemini role parallel analysis করে; তারা external web search, tools বা phone actions নিজেরা চালায় না।
