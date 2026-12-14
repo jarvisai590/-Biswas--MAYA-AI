@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseVoiceDeviceCommand, normalizeVoiceText } = require('../src/voiceCommands');
+const { parseVoiceDeviceCommand, normalizeVoiceText, extractWakePhraseCommand } = require('../src/voiceCommands');
 
 test('normalizes Bengali numerals to ASCII digits', () => {
   assert.equal(normalizeVoiceText('কল করো ০১৭১২৩৪৫৬৭৮'), 'কল করো 01712345678');
@@ -39,4 +39,10 @@ test('rejects invalid phone numbers and bounds SMS message length', () => {
   const longMessage = 'x'.repeat(600);
   const action = parseVoiceDeviceCommand('send sms to 01712345678 message ' + longMessage);
   assert.equal(action.message.length, 500);
+});
+
+test('detects English and Bengali wake phrases and extracts a following command', () => {
+  assert.deepEqual(extractWakePhraseCommand('Hey Maya open WhatsApp'), { phrase: 'hey maya', command: 'open whatsapp' });
+  assert.deepEqual(extractWakePhraseCommand('হ্যালো মায়া ইউটিউব খোলো'), { phrase: 'হ্যালো মায়া', command: 'ইউটিউব খোলো' });
+  assert.deepEqual(extractWakePhraseCommand('আমি মায়ার সাথে কথা বলছি'), null);
 });
