@@ -9,6 +9,7 @@ test('backup round-trips supported MAYA data without leaking unrelated fields', 
     memories: [{ id: 'private-id', text: 'বাংলা পছন্দ', createdAt: '2026-12-14T00:00:00.000Z' }],
     character: { name: 'MAYA', tone: 'kind', instructions: 'Be helpful', hidden: 'not exported' },
     skills: [{ id: 'voice', name: 'Voice', description: 'Speech', enabled: true }, { id: 'custom-writing', name: 'Writing', description: 'Style guide', enabled: true, custom: true, instructions: '# Style\n- Keep it concise' }],
+    macros: [{ id: 'macro-morning', name: 'Morning routine', task: 'Open calendar and summarize my day', createdAt: '2026-12-14T00:00:00.000Z' }],
     voiceEnabled: false,
     voiceLanguage: 'en-US'
   };
@@ -29,6 +30,9 @@ test('backup round-trips supported MAYA data without leaking unrelated fields', 
   const custom = restored.skills.find(skill => skill.id === 'custom-writing');
   assert.equal(custom.custom, true);
   assert.equal(custom.instructions, '# Style\n- Keep it concise');
+  assert.equal(restored.macros[0].name, 'Morning routine');
+  assert.equal(restored.macros[0].task, 'Open calendar and summarize my day');
+  assert.equal(restored.macros[0].id.startsWith('backup-macro-'), true);
 });
 
 test('restore rejects malformed and unsupported backups', () => {
