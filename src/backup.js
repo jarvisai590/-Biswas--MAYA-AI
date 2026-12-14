@@ -37,7 +37,7 @@ function createMayaBackup(state, now = new Date()) {
     tone: cleanText(state.character.tone, 160),
     instructions: cleanText(state.character.instructions, 500)
   } : {};
-  return JSON.stringify({
+  const backup = JSON.stringify({
     format: FORMAT,
     version: VERSION,
     createdAt: timestamp,
@@ -53,6 +53,8 @@ function createMayaBackup(state, now = new Date()) {
       }
     }
   }, null, 2);
+  if (backup.length > MAX_BACKUP_CHARS) throw new Error('Backup 2 MB-এর বেশি; export করার আগে কিছু পুরোনো Chat বা Note কমাও।');
+  return backup;
 }
 
 function parseMayaBackup(input, now = new Date()) {
