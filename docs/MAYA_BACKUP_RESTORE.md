@@ -8,7 +8,8 @@ The Android app can export a versioned JSON backup using the native share sheet 
 - Up to 200 notes
 - Up to 100 user-added memories
 - Character name, conversation tone, and custom instructions
-- Up to 40 enabled/disabled skills
+- Up to 40 enabled/disabled skills, including custom Markdown instructions
+- Up to 50 saved task macros (name and Agent task prompt)
 - Voice enabled state and Bengali/English recognition language
 
 ## Export
@@ -25,7 +26,7 @@ The parser accepts only format `maya-ai-backup`, version `1`, limits input to 2 
 
 - Chat, Notes, and Memories restored from this backup are written to this device's local storage only.
 - If signed in, Character and Skills may sync through the app's existing cloud settings effect.
-- This feature does not overwrite, delete, or merge Supabase Chat, Notes, or Memories. Character and Skills may sync through the existing account settings effect.
+- This feature does not overwrite, delete, or merge Supabase Chat, Notes, or Memories. Character and Skills may sync through the existing account settings effect. Task macros are stored locally on this device and are included in JSON backups.
 - Backups may contain private conversations and notes. Store them somewhere private and do not share them publicly.
 
 This feature does not replace a full cloud backup/restore system or import files directly from Android storage; users paste the JSON content to restore.
