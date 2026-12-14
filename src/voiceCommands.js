@@ -43,7 +43,8 @@ function formatClockTime(hourValue, minuteValue, period) {
     else if (suffix === 'pm' && hour < 12) hour += 12;
   } else if (['দুপুর','বিকাল','সন্ধ্যা','রাত'].includes(suffix)) {
     if (hour < 1 || hour > 12) return null;
-    if (hour < 12) hour += 12;
+    if (suffix === 'রাত' && hour === 12) hour = 0;
+    else if (hour < 12) hour += 12;
   } else if (suffix === 'সকাল') {
     if (hour < 1 || hour > 12) return null;
     if (hour === 12) hour = 0;
