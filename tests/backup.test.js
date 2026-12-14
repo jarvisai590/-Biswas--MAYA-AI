@@ -8,7 +8,7 @@ test('backup round-trips supported MAYA data without leaking unrelated fields', 
     notes: [{ id: 'cloud-id', title: 'Plan', content: 'Build MAYA', createdAt: '2026-12-14T00:00:00.000Z' }],
     memories: [{ id: 'private-id', text: 'বাংলা পছন্দ', createdAt: '2026-12-14T00:00:00.000Z' }],
     character: { name: 'MAYA', tone: 'kind', instructions: 'Be helpful', hidden: 'not exported' },
-    skills: [{ id: 'voice', name: 'Voice', description: 'Speech', enabled: true }, { id: 'custom-writing', name: 'Writing', description: 'Style guide', enabled: true, custom: true, instructions: '# Style\\n- Keep it concise' }],
+    skills: [{ id: 'voice', name: 'Voice', description: 'Speech', enabled: true }, { id: 'custom-writing', name: 'Writing', description: 'Style guide', enabled: true, custom: true, instructions: '# Style\n- Keep it concise' }],
     voiceEnabled: false,
     voiceLanguage: 'en-US'
   };
@@ -28,7 +28,7 @@ test('backup round-trips supported MAYA data without leaking unrelated fields', 
   assert.equal(restored.preferences.voiceLanguage, 'en-US');
   const custom = restored.skills.find(skill => skill.id === 'custom-writing');
   assert.equal(custom.custom, true);
-  assert.equal(custom.instructions, '# Style\\n- Keep it concise');
+  assert.equal(custom.instructions, '# Style\n- Keep it concise');
 });
 
 test('restore rejects malformed and unsupported backups', () => {
