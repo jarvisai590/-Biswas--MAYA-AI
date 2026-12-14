@@ -224,7 +224,7 @@ function withMayaVoiceAssistant(config) {
         '    val intent = when (setting) {',
         '      "general" -> Intent(Settings.ACTION_SETTINGS)',
         '      "accessibility" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)',
-        '      "notifications" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, reactContext.packageName).putExtra(Settings.EXTRA_APP_UID, reactContext.applicationInfo.uid)',
+        '      "notifications" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, reactContext.packageName)',
         '      "default_apps" -> Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)',
         '      "app" -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + reactContext.packageName))',
         '      else -> { promise.reject("E_INVALID_SETTING", "This settings destination is not allowlisted"); return }',
