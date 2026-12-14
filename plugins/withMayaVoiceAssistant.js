@@ -190,7 +190,7 @@ function withMayaVoiceAssistant(config) {
         '  @Suppress("DEPRECATION")',
         '  @Suppress("DEPRECATION")',
         '  override fun initialize() {',
-        '    super.initialize()'
+        '    super.initialize()',
         '    val filter = IntentFilter().apply { addAction(MayaScreenCaptureContract.ACTION_FRAME); addAction(MayaScreenCaptureContract.ACTION_STARTED); addAction(MayaScreenCaptureContract.ACTION_STOPPED); addAction(MayaScreenCaptureContract.ACTION_DENIED) }',
         '    val localReceiver = object : BroadcastReceiver() {',
         '      override fun onReceive(context: Context?, intent: Intent?) {',
