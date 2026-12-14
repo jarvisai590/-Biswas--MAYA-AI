@@ -107,6 +107,9 @@ export default function App() {
   const [character,setCharacter]=useState(DEFAULT_CHARACTER);
   const [skills,setSkills]=useState(DEFAULT_SKILLS);  const [savedMemories,setSavedMemories]=useState([]);
   const [memoryDraft,setMemoryDraft]=useState('');
+  const [customSkillName,setCustomSkillName]=useState('');
+  const [customSkillDescription,setCustomSkillDescription]=useState('');
+  const [customSkillMarkdown,setCustomSkillMarkdown]=useState('');
   const [backupImportText,setBackupImportText]=useState('');
   const [backupBusy,setBackupBusy]=useState(false);
   const [companionLoaded,setCompanionLoaded]=useState(false);
@@ -165,6 +168,19 @@ export default function App() {
   useEffect(()=>{if(voiceLoaded)AsyncStorage.setItem('@maya_voice_enabled',voiceEnabled?'yes':'no').catch(()=>{});},[voiceEnabled,voiceLoaded]);
 
   const skillEnabled=(id)=>skills.some(item=>item.id===id&&item.enabled);
+  const addCustomSkill=()=>{
+    const name=customSkillName.trim();
+    const instructions=customSkillMarkdown.trim();
+    if(!name||!instructions){Alert.alert('Skill details needed','Skill-এর নাম এবং Markdown instructions দুটোই দাও।');return;}
+    if(name.length>60||instructions.length>1200){Alert.alert('Skill too long','নাম সর্বোচ্চ ৬০ এবং Markdown instructions সর্বোচ্চ ১২০০ অক্ষর হতে পারবে।');return;}
+    const id='custom-'+Date.now();
+    setSkills(old=>[...old,{id,name,description:customSkillDescription.trim().slice(0,200)||'User-created Markdown skill',instructions,enabled:true,custom:true}]);
+    setCustomSkillName('');setCustomSkillDescription('');setCustomSkillMarkdown('');
+    Alert.alert('Custom Skill added','Skillটি চালু হয়েছে। পরবর্তী chat-এ MAYA এটি নির্দেশনা হিসেবে ব্যবহার করবে।');
+  };
+  const deleteCustomSkill=(id)=>{
+    Alert.alert('Delete this Skill?','এই custom skill এবং এর instructions মুছে যাবে।',[{text:'Cancel',style:'cancel'},{text:'Delete',style:'destructive',onPress:()=>setSkills(old=>old.filter(item=>item.id!==id))}]);
+  };
   const isCloudRecordId=(id)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id||''));
   const startVoiceInput=async()=>{
     if(!skillEnabled('voice')){Alert.alert('Voice skill বন্ধ','Skills থেকে Voice চালু করো।');return;}
@@ -438,7 +454,28 @@ export default function App() {
 
   const characterScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="MAYA Character" sub="নিজের পছন্দমতো ব্যক্তিত্ব সাজাও" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>Character Name</Text><TextInput value={character.name} onChangeText={name=>setCharacter(old=>({...old,name}))} placeholder="MAYA" placeholderTextColor={C.muted} style={s.noteInput}/><Text style={s.settingTitle}>Conversation Style</Text><TextInput value={character.tone} onChangeText={tone=>setCharacter(old=>({...old,tone}))} placeholder="স্নেহশীল, স্বাভাবিক, বন্ধুত্বপূর্ণ" placeholderTextColor={C.muted} style={s.noteInput}/><Text style={s.settingTitle}>Custom Instructions</Text><TextInput value={character.instructions} onChangeText={instructions=>setCharacter(old=>({...old,instructions}))} multiline placeholder="MAYA কীভাবে কথা বলবে?" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:90,textAlignVertical:'top'}]}/><Text style={s.settingSub}>পরিবর্তনগুলো ফোনে সংরক্ষিত হবে এবং পরের Chatে ব্যবহার হবে।</Text></View></ScrollView>;
 
-  const skillsScreen=<ScrollView contentContainerStyle={s.pageContent}><Header title="MAYA Skills" sub="Choose which capabilities are enabled" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>Manage Skills</Text>{skills.map(skill=><Pressable key={skill.id} onPress={()=>setSkills(old=>old.map(item=>item.id===skill.id?{...item,enabled:!item.enabled}:item))} style={{paddingVertical:13,borderBottomWidth:1,borderBottomColor:C.line,flexDirection:'row',alignItems:'center',gap:12}}><View style={{flex:1}}><Text style={s.settingTitle}>{skill.name}</Text><Text style={s.settingSub}>{skill.description}</Text></View><View style={{width:44,height:25,borderRadius:14,backgroundColor:skill.enabled?C.mint:C.surface2,justifyContent:'center',padding:3,alignItems:skill.enabled?'flex-end':'flex-start'}}><View style={{width:19,height:19,borderRadius:10,backgroundColor:skill.enabled?'#17372F':C.muted}}/></View></Pressable>)}<Text style={s.settingSub}>এখানে বন্ধ করা দক্ষতা chat context-এ পাঠানো হবে না। ফোনে কোনো কাজের আগে আলাদা অনুমতি প্রয়োজন থাকবে।</Text></View></ScrollView>;
+  const skillsScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled">
+    <Header title="MAYA Skills" sub="Built-in and custom capabilities" onBack={()=>setScreen('home')}/>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Create a Custom Markdown Skill</Text>
+      <Text style={s.settingSub}>নিজের কাজের নিয়ম বা পছন্দ Markdown আকারে লিখে Skill তৈরি করো। চালু থাকলে MAYA chat-এ এটি user-level guidance হিসেবে পাবে; এটি নিরাপত্তা নিয়ম বা ফোনের confirmation bypass করতে পারবে না।</Text>
+      <TextInput value={customSkillName} onChangeText={setCustomSkillName} placeholder="Skill name" placeholderTextColor={C.muted} style={s.noteInput} maxLength={60}/>
+      <TextInput value={customSkillDescription} onChangeText={setCustomSkillDescription} placeholder="Short description (optional)" placeholderTextColor={C.muted} style={s.noteInput} maxLength={200}/>
+      <TextInput value={customSkillMarkdown} onChangeText={setCustomSkillMarkdown} multiline placeholder={"# Instructions\n- What should MAYA do?\n- What should it avoid?"} placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:130,textAlignVertical:'top'}]} maxLength={1200}/>
+      <PrimaryButton title="Create Custom Skill +" onPress={addCustomSkill} disabled={!customSkillName.trim()||!customSkillMarkdown.trim()}/>
+    </View>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Manage Skills</Text>
+      {skills.map(skill=><View key={skill.id} style={{paddingVertical:13,borderBottomWidth:1,borderBottomColor:C.line,flexDirection:'row',alignItems:'center',gap:12}}>
+        <Pressable onPress={()=>setSkills(old=>old.map(item=>item.id===skill.id?{...item,enabled:!item.enabled}:item))} style={{flex:1,flexDirection:'row',alignItems:'center',gap:12}}>
+          <View style={{flex:1}}><Text style={s.settingTitle}>{skill.name}</Text><Text style={s.settingSub}>{skill.description}</Text>{skill.custom?<Text style={{fontSize:9,color:C.lilac,marginTop:4}}>CUSTOM MARKDOWN SKILL</Text>:null}</View>
+          <View style={{width:44,height:25,borderRadius:14,backgroundColor:skill.enabled?C.mint:C.surface2,justifyContent:'center',padding:3,alignItems:skill.enabled?'flex-end':'flex-start'}}><View style={{width:19,height:19,borderRadius:10,backgroundColor:skill.enabled?'#17372F':C.muted}}/></View>
+        </Pressable>
+        {skill.custom?<Pressable onPress={()=>deleteCustomSkill(skill.id)} style={{padding:8}}><Text style={{color:'#F2A59B',fontSize:11,fontWeight:'800'}}>Delete</Text></Pressable>:null}
+      </View>)}
+      <Text style={s.settingSub}>এখানে বন্ধ করা দক্ষতা chat context-এ পাঠানো হবে না। Phone Actions, calls ও SMS-এর আগে আলাদা অনুমতি প্রয়োজন থাকবে।</Text>
+    </View>
+  </ScrollView>;
 
   const worldScreen=<ScrollView contentContainerStyle={s.pageContent}><Header title="Your World" sub="Your daily dashboard" onBack={()=>setScreen('home')}/><View style={s.heroCard}><Text style={s.heroTiny}>TODAY IN YOUR WORLD</Text><Text style={s.heroTitle}>{new Date().toLocaleDateString('bn-BD',{weekday:'long'})}</Text><Text style={s.heroCopy}>{new Date().toLocaleDateString('bn-BD',{day:'numeric',month:'long',year:'numeric'})}</Text><Text style={s.settingSub}>তোমার Notes: {notes.length}টি · সংরক্ষিত Memory: {savedMemories.length}টি</Text></View><View style={s.settingCard}><Text style={s.settingTitle}>Daily Reminder</Text><Text style={s.settingSub}>সকাল ৯টার স্থানীয় notification</Text><PrimaryButton title={notificationOn?'Reminder বন্ধ করো':'Reminder চালু করো'} secondary onPress={notificationOn?disableReminder:enableReminder}/></View><View style={s.settingCard}><Text style={s.settingTitle}>Quick Access</Text><PrimaryButton title="My Notes দেখো" onPress={()=>setScreen('notes')}/><PrimaryButton title="Memory দেখো" secondary onPress={()=>setScreen('memory')}/><PrimaryButton title="MAYA-র সঙ্গে কথা বলো" secondary onPress={()=>setScreen('chat')}/></View></ScrollView>;
 
