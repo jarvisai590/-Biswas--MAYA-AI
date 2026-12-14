@@ -24,8 +24,8 @@ export async function executeDeviceAction(action) {
   if (!action || typeof action !== 'object') throw new Error('কাজের ধরন পাওয়া যায়নি।');
   let url = '';
   if (action.type === 'dial' || action.type === 'sms') {
-    const number = String(action.value || '').replace(/[\\s().-]/g, '');
-    if (!/^\\+?[0-9]{5,18}$/.test(number)) throw new Error('সঠিক ফোন নম্বর পাওয়া যায়নি।');
+    const number = String(action.value || '').replace(/[\s().-]/g, '');
+    if (!/^\+?[0-9]{5,18}$/.test(number)) throw new Error('সঠিক ফোন নম্বর পাওয়া যায়নি।');
     if (action.type === 'dial') {
       url = 'tel:' + number;
     } else {
