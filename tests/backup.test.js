@@ -58,5 +58,5 @@ test('restore rejects oversized payloads', () => {
 
 
 test('export rejects backups larger than the restore limit', () => {
-  assert.throws(() => createMayaBackup({ messages: [{ from: 'you', text: 'x'.repeat(8000) }], notes: Array.from({ length: 200 }, () => ({ title: 'N', content: 'y'.repeat(10000) })) }), /2 MB/);
+  assert.throws(() => createMayaBackup({ messages: Array.from({ length: 100 }, () => ({ from: 'you', text: 'x'.repeat(8000) })), notes: Array.from({ length: 200 }, () => ({ title: 'N', content: 'y'.repeat(10000) })) }), /2 MB/);
 });
