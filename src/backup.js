@@ -30,7 +30,9 @@ function createMayaBackup(state, now = new Date()) {
     id: cleanText(item?.id, 40),
     name: cleanText(item?.name, 80),
     description: cleanText(item?.description, 240),
-    enabled: item?.enabled !== false
+    enabled: item?.enabled !== false,
+    custom: item?.custom === true,
+    instructions: item?.custom === true ? cleanText(item?.instructions, 1200) : ''
   })).filter(item => /^[a-z0-9_-]{1,40}$/i.test(item.id) && item.name);
   const character = state.character && typeof state.character === 'object' ? {
     name: cleanText(state.character.name, 40),
@@ -93,7 +95,9 @@ function parseMayaBackup(input, now = new Date()) {
     id: cleanText(item?.id, 40),
     name: cleanText(item?.name, 80),
     description: cleanText(item?.description, 240),
-    enabled: item?.enabled !== false
+    enabled: item?.enabled !== false,
+    custom: item?.custom === true,
+    instructions: item?.custom === true ? cleanText(item?.instructions, 1200) : ''
   })).filter(item => /^[a-z0-9_-]{1,40}$/i.test(item.id) && item.name);
   const rawPreferences = data.preferences && typeof data.preferences === 'object' ? data.preferences : {};
   return {
