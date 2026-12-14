@@ -313,7 +313,7 @@ export default function App() {
     if(!backupImportText.trim())return;
     try{
       const data=parseMayaBackup(backupImportText);
-      Alert.alert('Restore this backup?','বর্তমান ফোনের Chat, Notes, Memories, Character ও Skills ব্যাকআপের তথ্য দিয়ে প্রতিস্থাপিত হবে। Cloud account-এর রেকর্ড আলাদা থাকবে।',[{text:'Cancel',style:'cancel'},{text:'Restore',onPress:()=>{
+      Alert.alert('Restore this backup?','বর্তমান ফোনের Chat, Notes, Memories, Character ও Skills ব্যাকআপের তথ্য দিয়ে প্রতিস্থাপিত হবে। Chat, Notes ও Memories Cloud-এ লেখা হবে না; Sign In থাকলে Character ও Skills আগের নিয়মে sync হতে পারে।',[{text:'Cancel',style:'cancel'},{text:'Restore',onPress:()=>{
         setMessages(data.messages);
         setNotes(data.notes);
         setSavedMemories(data.memories);
@@ -322,7 +322,7 @@ export default function App() {
         if(typeof data.preferences.voiceEnabled==='boolean')setVoiceEnabled(data.preferences.voiceEnabled);
         if(data.preferences.voiceLanguage==='bn-BD'||data.preferences.voiceLanguage==='en-US')setVoiceLanguage(data.preferences.voiceLanguage);
         setBackupImportText('');
-        Alert.alert('Restore complete','ব্যাকআপের তথ্য এই ফোনে ফিরিয়ে আনা হয়েছে। Cloud account-এর তথ্য পরিবর্তন করা হয়নি।');
+        Alert.alert('Restore complete','ব্যাকআপের তথ্য এই ফোনে ফিরিয়ে আনা হয়েছে। Chat, Notes ও Memories Cloud-এ লেখা হয়নি; Character ও Skills-এর cloud sync আগের নিয়মেই চলবে।');
       }}]);
     }catch(e){Alert.alert('Invalid backup',e?.message||'এই JSON ফাইলটি MAYA backup নয় বা ক্ষতিগ্রস্ত।');}
   };
