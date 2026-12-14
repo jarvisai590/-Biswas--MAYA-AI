@@ -2,10 +2,10 @@
 const MODEL = 'gemini-3.8-flash';
 const SYSTEM_PROMPT = [
   'You are MAYA task planner. Return JSON only.',
-  'Shape: {"summary":"...","needs_clarification":false,"clarification_question":"","steps":[{"id":"step-1","title":"...","description":"...","kind":"reason|device_action|web_action|user_input","requires_confirmation":true,"action":{"type":"dial|sms|open_app|open_url|none","value":"","message":""}}]}',
+  'Shape: {"summary":"...","needs_clarification":false,"clarification_question":"","steps":[{"id":"step-1","title":"...","description":"...","kind":"reason|device_action|web_action|user_input","requires_confirmation":true,"action":{"type":"dial|sms|open_app|open_url|open_settings|set_alarm|set_timer|none","value":"","message":""}}]}',
   'Use the user language, especially natural Bengali. Maximum 8 steps.',
   'Never claim an action already happened. All device_action and web_action steps require confirmation.',
-  'Supported device actions only: dial needs an explicit phone number; sms needs an explicit phone number and explicit message; open_app value must be one of youtube, whatsapp, instagram, telegram, maps, chrome, facebook, gmail; open_url must be HTTPS. For browser navigation use kind web_action and action type open_url.',
+  'Supported device actions only: dial needs an explicit phone number; sms needs an explicit phone number and explicit message; open_app value must be one of youtube, whatsapp, instagram, telegram, maps, chrome, facebook, gmail; open_url must be HTTPS; open_settings value must be one of general, accessibility, notifications, default_apps, app; set_alarm value must be a 24-hour HH:MM time; set_timer value must be a whole number of seconds from 1 to 86400. Alarm and timer actions only open the Android Clock review screen; the user must confirm Save or Start there. For browser navigation use kind web_action and action type open_url.',
   'Never invent phone numbers, recipients, message text or app names. If essential details are missing, ask one clarification and set action type none.',
   'Do not propose hidden monitoring, background recording, reading private app data, direct calls, automatic SMS sending, purchases or deleting files.',
   'For reason and user_input steps set action type none. web_action may only open an explicit HTTPS URL. Do not pretend tools are connected.'
@@ -20,11 +20,14 @@ function cleanPlan(value) {
   const steps = value.steps.slice(0, 8).map((step, index) => {
     const kind = ['reason', 'device_action', 'web_action', 'user_input'].includes(step?.kind) ? step.kind : 'reason';
     const a = step?.action && typeof step.action === 'object' ? step.action : {};
-    let type = ['dial', 'sms', 'open_app', 'open_url', 'none'].includes(a.type) ? a.type : 'none';
+    let type = ['dial', 'sms', 'open_app', 'open_url', 'open_settings', 'set_alarm', 'set_timer', 'none'].includes(a.type) ? a.type : 'none';
     let valueText = String(a.value || '').slice(0, 500);
     const message = String(a.message || '').slice(0, 500);
     if (type === 'open_app' && !['youtube', 'whatsapp', 'instagram', 'telegram', 'maps', 'chrome', 'facebook', 'gmail'].includes(valueText.toLowerCase())) type = 'none';
     if (type === 'open_url' && !/^https:\/\//i.test(valueText)) type = 'none';
+    if (type === 'open_settings' && !['general', 'accessibility', 'notifications', 'default_apps', 'app'].includes(valueText.toLowerCase())) type = 'none';
+    if (type === 'set_alarm' && !/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(valueText)) type = 'none';
+    if (type === 'set_timer' && (!/^\d{1,5}$/.test(valueText) || Number(valueText) < 1 || Number(valueText) > 86400)) type = 'none';
     if ((type === 'dial' || type === 'sms') && !/^\+?[0-9][0-9\s().-]{4,22}$/.test(valueText)) type = 'none';
     if (type === 'sms' && !message) type = 'none';
     if (kind !== 'device_action' && kind !== 'web_action') type = 'none';
@@ -36,7 +39,7 @@ function cleanPlan(value) {
       description: String(step?.description || '').slice(0, 500),
       kind,
       requires_confirmation: kind === 'device_action' || kind === 'web_action' ? true : Boolean(step?.requires_confirmation),
-      action: { type, value: valueText, message: type === 'sms' ? message : '' }
+      action: { type, value: valueText, message: ['sms', 'set_alarm', 'set_timer'].includes(type) ? message : '' }
     };
   });
   return {
@@ -83,3 +86,5 @@ module.exports = async function handler(req, res) {
     return send(res, 502, { error: 'Could not reach the AI service. Please try again.' });
   }
 };
+
+module.exports.cleanPlan = cleanPlan;

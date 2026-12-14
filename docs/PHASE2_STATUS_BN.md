@@ -21,7 +21,7 @@
 - **WhatsApp / Instagram automation:** অ্যাপ বা তাদের public share link খোলা যায়; ব্যক্তিগত message পড়া, স্বয়ংক্রিয়ভাবে পাঠানো, account scraping বা গোপন নিয়ন্ত্রণ নেই।
 - **Browser Agent:** অনুমোদিত HTTPS URL browser-এ খোলে; ওয়েবসাইটে login করে form পূরণ, click বা multi-page workflow এখনো বাস্তবায়িত নয়।
 - **Sub-agents:** তিনটি independent Gemini role parallel analysis করে; তারা external web search, tools বা phone actions নিজেরা চালায় না।
-- **Phone control:** dialer, SMS composer এবং allowlisted app/HTTPS link খোলা যায়। কল, SMS send, purchase বা destructive action ব্যবহারকারী নিজে সম্পন্ন করবে।
+- **Phone control (expanded):** dialer, SMS composer, allowlisted apps/HTTPS links, Android Settings পেজ এবং Clock-এর Alarm/Timer review screen খোলা যায়। Alarm Save, Timer Start, কল ও SMS send ব্যবহারকারী নিজে সম্পন্ন করবে; কোনো permission নিজে থেকে চালু হয় না।
 
 ## পরীক্ষার প্রয়োজন
 

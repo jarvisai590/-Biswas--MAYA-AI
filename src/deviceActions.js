@@ -1,4 +1,4 @@
-import { Linking } from 'react-native';
+import { Linking, NativeModules } from 'react-native';
 
 const APP_LINKS = {
   youtube: { app: 'vnd.youtube://', web: 'https://www.youtube.com/' },
@@ -17,6 +17,9 @@ export function describeDeviceAction(action) {
   if (action.type === 'sms') return 'SMS অ্যাপে নম্বর ও বার্তা বসবে। পাঠানোর আগে তুমি নিজে দেখে Send চাপবে।';
   if (action.type === 'open_app') return 'তালিকাভুক্ত অ্যাপটি ফোনে ইনস্টল থাকলে সেটি খোলার চেষ্টা করবে; না থাকলে তার ওয়েবসাইট খুলবে।';
   if (action.type === 'open_url') return 'অনুমোদিত HTTPS ওয়েব ঠিকানাটি ব্রাউজারে খুলবে।';
+  if (action.type === 'open_settings') return 'Android-এর নির্বাচিত Settings পেজ খুলবে; কোনো permission নিজে থেকে চালু হবে না।';
+  if (action.type === 'set_alarm') return 'Clock app-এ alarm-এর সময় বসিয়ে review করার screen খুলবে; তোমাকে নিজে Save করতে হবে।';
+  if (action.type === 'set_timer') return 'Clock app-এ timer বসিয়ে review করার screen খুলবে; তোমাকে নিজে Start করতে হবে।';
   return 'এই ধাপটি সমর্থিত নয়।';
 }
 
@@ -46,6 +49,30 @@ export async function executeDeviceAction(action) {
       await Linking.openURL(target.web);
       return { opened: true, url: target.web, app: name, fallback: true };
     }
+  }
+  if (action.type === 'open_settings') {
+    const setting = String(action.value || '').toLowerCase().trim();
+    if (!['general', 'accessibility', 'notifications', 'default_apps', 'app'].includes(setting)) throw new Error('এই Android Settings destination অনুমোদিত নয়।');
+    const nativeModule = NativeModules.MayaScreenCapture;
+    if (!nativeModule?.openSystemSetting) throw new Error('Android native settings module-এর জন্য নতুন APK build প্রয়োজন।');
+    await nativeModule.openSystemSetting(setting);
+    return { opened: true, setting };
+  }
+  if (action.type === 'set_alarm') {
+    const match = String(action.value || '').match(/^([01]?[0-9]|2[0-3]):([0-5][0-9])$/);
+    if (!match) throw new Error('Alarm-এর সময় HH:MM 24-hour format-এ দিতে হবে।');
+    const nativeModule = NativeModules.MayaScreenCapture;
+    if (!nativeModule?.setAlarm) throw new Error('Android Clock integration-এর জন্য নতুন APK build প্রয়োজন।');
+    await nativeModule.setAlarm(Number(match[1]), Number(match[2]), String(action.message || 'MAYA alarm').slice(0, 80));
+    return { opened: true, action: 'set_alarm', time: action.value };
+  }
+  if (action.type === 'set_timer') {
+    const seconds = Number(action.value);
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 86400) throw new Error('Timer ১ সেকেন্ড থেকে ২৪ ঘণ্টার মধ্যে হতে হবে।');
+    const nativeModule = NativeModules.MayaScreenCapture;
+    if (!nativeModule?.setTimer) throw new Error('Android Clock integration-এর জন্য নতুন APK build প্রয়োজন।');
+    await nativeModule.setTimer(seconds, String(action.message || 'MAYA timer').slice(0, 80));
+    return { opened: true, action: 'set_timer', seconds };
   }
   if (action.type === 'open_url') {
     const candidate = String(action.value || '');

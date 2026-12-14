@@ -12,7 +12,7 @@ MAYA is an Android-first AI companion with a matching responsive website.
 - Optional foreground-only “Hey Maya” wake phrase session; not an always-on or lock-screen hotword.
 - Saved task macros that replay a task through MAYA Agent planning, with per-action confirmation.
 - Camera capture and user-selected gallery screenshots analyzed through Gemini Vision, plus an opt-in one-photo facial-expression check that reports uncertainty rather than claiming to know a user's feelings.
-- Agent task planning with explicit confirmation for allowlisted Android intents (dialer, SMS composer, selected apps and HTTPS URLs).
+- Agent task planning with explicit confirmation for allowlisted Android intents (dialer, SMS composer, selected apps, HTTPS URLs, Android Settings, Clock alarm and timer review screens).
 - Daily local reminder notification and a Your World dashboard.
 - Responsive companion website with chat, account sign-in, voice output, Visual Hub, Agent planning, Character, Skills, notes and memories.
 

@@ -32,6 +32,27 @@ function extractWakePhraseCommand(input) {
   };
 }
 
+function formatClockTime(hourValue, minuteValue, period) {
+  let hour = Number(hourValue);
+  const minute = Number(minuteValue || 0);
+  if (!Number.isInteger(hour) || !Number.isInteger(minute) || minute < 0 || minute > 59) return null;
+  const suffix = String(period || '').toLowerCase();
+  if (suffix === 'am' || suffix === 'pm') {
+    if (hour < 1 || hour > 12) return null;
+    if (suffix === 'am' && hour === 12) hour = 0;
+    else if (suffix === 'pm' && hour < 12) hour += 12;
+  } else if (['দুপুর','বিকাল','সন্ধ্যা','রাত'].includes(suffix)) {
+    if (hour < 1 || hour > 12) return null;
+    if (suffix === 'রাত' && hour === 12) hour = 0;
+    else if (hour < 12) hour += 12;
+  } else if (suffix === 'সকাল') {
+    if (hour < 1 || hour > 12) return null;
+    if (hour === 12) hour = 0;
+  }
+  if (hour < 0 || hour > 23) return null;
+  return String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0');
+}
+
 function cleanNumber(value) {
   return String(value || '').replace(/[\s().-]/g, '');
 }
@@ -57,6 +78,37 @@ function parseVoiceDeviceCommand(input) {
   const app = APP_ALIASES.find(item => item.aliases.includes(appPhrase));
   if (app && (command !== appPhrase || /(?:open|launch|start|খোলো|চালু করো|ওপেন করো)/.test(command))) {
     return { type: 'open_app', value: app.app };
+  }
+
+  const settingsCommands = [
+    { keys: ['open android settings', 'open phone settings', 'ফোনের সেটিংস খোলো', 'অ্যান্ড্রয়েড সেটিংস খোলো'], value: 'general' },
+    { keys: ['open accessibility settings', 'অ্যাক্সেসিবিলিটি সেটিংস খোলো'], value: 'accessibility' },
+    { keys: ['open notification settings', 'নোটিফিকেশন সেটিংস খোলো'], value: 'notifications' },
+    { keys: ['open default app settings', 'ডিফল্ট অ্যাপ সেটিংস খোলো'], value: 'default_apps' },
+    { keys: ['open maya app settings', 'অ্যাপের সেটিংস খোলো'], value: 'app' }
+  ];
+  const settingsCommand = settingsCommands.find(item => item.keys.includes(command));
+  if (settingsCommand) return { type: 'open_settings', value: settingsCommand.value };
+
+  const englishAlarm = command.match(/^(?:set )?alarm (?:for|at) (\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/);
+  const bengaliAlarm = command.match(/^(সকাল|দুপুর|বিকাল|সন্ধ্যা|রাত)?\s*(\d{1,2})(?::(\d{2}))?\s*(?:টায়|টায়)?\s*(?:অ্যালার্ম|এলার্ম)\s*(?:দাও|দিয়ে দাও|সেট করো)?$/);
+  if (englishAlarm) {
+    const time = formatClockTime(englishAlarm[1], englishAlarm[2], englishAlarm[3]);
+    if (time) return { type: 'set_alarm', value: time, message: 'MAYA alarm' };
+  }
+  if (bengaliAlarm) {
+    const time = formatClockTime(bengaliAlarm[2], bengaliAlarm[3], bengaliAlarm[1]);
+    if (time) return { type: 'set_alarm', value: time, message: 'MAYA alarm' };
+  }
+  const englishTimer = command.match(/^(?:set )?timer(?: for)? (\d{1,5})\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)$/);
+  const bengaliTimer = command.match(/^(\d{1,5})\s*(সেকেন্ড|সেকেন্ডের|মিনিট|মিনিটের|ঘণ্টা|ঘন্টার|ঘন্টা)\s*(?:এর )?(?:টাইমার|timer)\s*(?:দাও|চালু করো|সেট করো)?$/);
+  const timerMatch = englishTimer || bengaliTimer;
+  if (timerMatch) {
+    const amount = Number(timerMatch[1]);
+    const unit = timerMatch[2];
+    const multiplier = /^(?:seconds?|secs?|সেকেন্ড|সেকেন্ডের)$/.test(unit) ? 1 : /^(?:minutes?|mins?|মিনিট|মিনিটের)$/.test(unit) ? 60 : 3600;
+    const seconds = amount * multiplier;
+    if (Number.isInteger(seconds) && seconds >= 1 && seconds <= 86400) return { type: 'set_timer', value: String(seconds), message: 'MAYA timer' };
   }
 
   const callPatterns = [
