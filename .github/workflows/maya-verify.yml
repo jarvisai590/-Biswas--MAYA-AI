@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, maya-cloud-sync-and-parity]
+    branches: [main, maya-cloud-sync-and-parity, maya-fix]
 jobs:
   verify:
     runs-on: ubuntu-latest
