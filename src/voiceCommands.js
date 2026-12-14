@@ -20,6 +20,18 @@ const APP_ALIASES = [
   { app: 'gmail', aliases: ['gmail', 'জিমেইল'] }
 ];
 
+const WAKE_PHRASES = ['hey maya', 'hello maya', 'হেই মায়া', 'হ্যালো মায়া', 'এই মায়া'];
+
+function extractWakePhraseCommand(input) {
+  const normalized = normalizeVoiceText(input);
+  const phrase = WAKE_PHRASES.find(item => normalized.includes(item));
+  if (!phrase) return null;
+  return {
+    phrase,
+    command: normalized.slice(normalized.indexOf(phrase) + phrase.length).trim()
+  };
+}
+
 function cleanNumber(value) {
   return String(value || '').replace(/[\s().-]/g, '');
 }
@@ -71,4 +83,4 @@ function parseVoiceDeviceCommand(input) {
   return null;
 }
 
-module.exports = { parseVoiceDeviceCommand, normalizeVoiceText };
+module.exports = { parseVoiceDeviceCommand, normalizeVoiceText, extractWakePhraseCommand };
