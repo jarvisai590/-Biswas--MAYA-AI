@@ -19,8 +19,8 @@
 - Unknown/unsupported action বাতিল হয়; model-generated arbitrary URI চালানো হয় না।
 
 ## ৪. Screen understanding-এর সীমা
-- বর্তমান সংস্করণে user-selected screenshot analysis আছে।
-- অন্য অ্যাপের live screen/background capture নেই। Android MediaProjection consent flow এবং native implementation ছাড়া তা চালু করা হয়নি।
+- User-selected screenshot analysis আছে।
+- Live Screen Sharing native MediaProjection service দিয়ে যুক্ত: ব্যবহারকারীর system consent, foreground notification, on-device frame capture এবং explicit Analyze চাপার পর Gemini Vision upload। এটি গোপন capture নয়; ব্যবহারকারী Stop Sharing বা notification action দিয়ে বন্ধ করতে পারেন।
 - Accessibility service দিয়ে গোপনে অন্য অ্যাপের content পড়া হয় না।
 
 ## ৫. Build ও পরীক্ষা
