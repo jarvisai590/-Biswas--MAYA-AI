@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  SafeAreaView, View, Text, TextInput, ScrollView, Pressable, Image, Linking, Share, AppState,
+  SafeAreaView, View, Text, TextInput, ScrollView, Pressable, Image, Linking, Share, AppState, NativeModules, NativeEventEmitter,
   StyleSheet, StatusBar, KeyboardAvoidingView, Platform, Animated,
   Alert, ActivityIndicator
 } from 'react-native';
@@ -102,6 +102,9 @@ export default function App() {
   const [subAgentBusy,setSubAgentBusy]=useState(false);
   const [subAgentResults,setSubAgentResults]=useState([]);
   const [visionBusy,setVisionBusy]=useState(false);
+  const [screenCaptureOn,setScreenCaptureOn]=useState(false);
+  const [screenCapturePending,setScreenCapturePending]=useState(false);
+  const [screenFrame,setScreenFrame]=useState('');
   const [visionImage,setVisionImage]=useState(null);
   const [visionResult,setVisionResult]=useState('');
   const [visionQuestion,setVisionQuestion]=useState('');
@@ -126,6 +129,16 @@ export default function App() {
   const [voiceLanguage,setVoiceLanguage]=useState('bn-BD');
   const [voiceLoaded,setVoiceLoaded]=useState(false);
   const voiceSoundRef=useRef(null);
+  useEffect(()=>{
+    const nativeModule=NativeModules.MayaScreenCapture;
+    if(Platform.OS==='web'||!nativeModule)return;
+    const emitter=new NativeEventEmitter(nativeModule);
+    const frameSub=emitter.addListener('onScreenCaptureFrame',event=>{if(typeof event?.base64==='string'&&event.base64)setScreenFrame(event.base64);});
+    const startedSub=emitter.addListener('onScreenCaptureStarted',()=>{setScreenCaptureOn(true);setScreenCapturePending(false);setLastError('');});
+    const stoppedSub=emitter.addListener('onScreenCaptureStopped',()=>{setScreenCaptureOn(false);setScreenCapturePending(false);setScreenFrame('');});
+    const deniedSub=emitter.addListener('onScreenCaptureDenied',()=>{setScreenCaptureOn(false);setScreenCapturePending(false);Alert.alert('Screen sharing cancelled','তুমি Android-এর screen capture permission দাওনি।');});
+    return()=>{frameSub.remove();startedSub.remove();stoppedSub.remove();deniedSub.remove();};
+  },[]);
   useEffect(()=>()=>{
     const sound=voiceSoundRef.current;
     voiceSoundRef.current=null;
@@ -381,6 +394,32 @@ export default function App() {
   const submitAuth=async(create)=>{if(authBusy)return;setAuthBusy(true);try{const result=create?await signUp(email.trim(),password,displayName.trim()):await signIn(email.trim(),password);if(result.error)throw result.error;if(create&&!result.data.session)Alert.alert('Email যাচাই','তোমার Emailে verification link পাঠানো হয়েছে।');else{setAccount(result.data.user);setScreen('home');Alert.alert('সফল','MAYA account-এ Sign In হয়েছে।');}}catch(e){Alert.alert('Sign In হয়নি',e.message||'আবার চেষ্টা করো।');}finally{setAuthBusy(false);}};
   const runAgent=async()=>{if(!skillEnabled('agent')){Alert.alert('Agent skill বন্ধ','Skills থেকে Agent চালু করো।');return;}if(!agentTask.trim()||agentBusy)return;setAgentBusy(true);setAgentPlan(null);setAgentCompletedSteps([]);try{const result=await planTask(agentTask.trim());setAgentPlan({...result.plan,execution:result.execution});}catch(e){Alert.alert('Agent সমস্যা',e.message||'আবার চেষ্টা করো।');}finally{setAgentBusy(false);}};
   const runSubAgentReview=async()=>{if(!skillEnabled('subagents')){Alert.alert('Sub-agents বন্ধ','Skills থেকে Sub-agents চালু করো।');return;}if(!agentTask.trim()||subAgentBusy)return;setSubAgentBusy(true);setSubAgentResults([]);try{const result=await runSubAgentAnalysis(agentTask.trim());setSubAgentResults(result.results||[]);}catch(e){Alert.alert('Sub-agent সমস্যা',e.message||'আবার চেষ্টা করো।');}finally{setSubAgentBusy(false);}};
+  const startScreenSharing=async()=>{
+    if(!skillEnabled('vision')){Alert.alert('Visual Hub skill বন্ধ','Skills থেকে Visual Hub চালু করো।');return;}
+    const nativeModule=NativeModules.MayaScreenCapture;
+    if(!nativeModule){Alert.alert('নতুন Android build প্রয়োজন','এই native screen capture module ব্যবহার করতে নতুন APK build করতে হবে।');return;}
+    if(screenCaptureOn||screenCapturePending)return;
+    setScreenCapturePending(true);
+    try{await nativeModule.start();}
+    catch(e){setScreenCapturePending(false);Alert.alert('Screen sharing চালু হয়নি',e?.message||'Android permission flow শুরু করা যায়নি।');}
+  };
+  const stopScreenSharing=async()=>{
+    const nativeModule=NativeModules.MayaScreenCapture;
+    if(!nativeModule){setScreenCaptureOn(false);setScreenFrame('');return;}
+    try{await nativeModule.stop();}
+    catch(e){Alert.alert('Screen sharing বন্ধ হয়নি',e?.message||'আবার চেষ্টা করো।');}
+  };
+  const analyzeCurrentScreen=async()=>{
+    if(!screenFrame){Alert.alert('Screen frame পাওয়া যায়নি','Screen sharing চালু করে কয়েক সেকেন্ড অপেক্ষা করো।');return;}
+    if(visionBusy)return;
+    setVisionBusy(true);setVisionResult('');
+    try{
+      const response=await fetch(API_URL+'/api/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:screenFrame,mimeType:'image/jpeg',prompt:visionQuestion.trim()||'এই Android screen-টি বাংলায় বিশ্লেষণ করো। দৃশ্যমান লেখা, app state, button ও ব্যবহারকারীর পরবর্তী নিরাপদ পদক্ষেপ বলো। শুধু দৃশ্যমান তথ্যের ভিত্তিতে উত্তর দাও।'})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Screen analysis failed');
+      setVisionResult(data.answer||'কোনো বিশ্লেষণ পাওয়া যায়নি।');
+    }catch(e){Alert.alert('Screen analysis failed',e?.message||'আবার চেষ্টা করো।');}
+    finally{setVisionBusy(false);}
+  };
   const chooseVisionImage=async(source)=>{
     if(!skillEnabled('vision')){Alert.alert('Visual Hub skill বন্ধ','Skills থেকে Visual Hub চালু করো।');return;}
     try{
@@ -517,7 +556,29 @@ export default function App() {
 
   const agent=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="MAYA Agent" sub="Plan tasks step by step" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>What needs to be done?</Text><TextInput value={agentTask} onChangeText={setAgentTask} multiline placeholder="যেমন: আগামীকালের কাজের তালিকা তৈরি করো" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:100,textAlignVertical:'top'}]}/><PrimaryButton title={agentBusy?'Planning...':'Create Plan'} onPress={runAgent} disabled={agentBusy||!agentTask.trim()}/><Text style={s.settingSub}>Agent পরিকল্পনা তৈরি করে। সমর্থিত Phone Actions প্রতিটি ধাপে তোমার আলাদা অনুমতি নিয়ে চালায়; অন্য কাজগুলো পরিকল্পনা পর্যায়ে থাকে।</Text></View><View style={s.settingCard}><Text style={s.settingTitle}>Sub-agents দিয়ে আলাদা বিশ্লেষণ</Text><Text style={s.settingSub}>Three AI perspectives review the task: planning, analysis, and safety.</Text><PrimaryButton title={subAgentBusy?'Agents are reviewing...':'Run 3 Sub-agents'} secondary onPress={runSubAgentReview} disabled={subAgentBusy||!agentTask.trim()}/>{subAgentResults.map(item=><View key={item.id} style={{paddingVertical:10,borderTopWidth:1,borderTopColor:C.line}}><Text style={s.settingTitle}>{item.name}</Text><Text style={s.settingSub}>{item.result}</Text></View>)}<Text style={s.settingSub}>এটি সমান্তরাল AI বিশ্লেষণ; ওয়েব ব্রাউজিং বা ফোনে কাজ সম্পাদন করে না।</Text></View>{agentPlan?<View style={s.settingCard}><Text style={s.settingTitle}>{agentPlan.summary||'কাজের পরিকল্পনা'}</Text>{(agentPlan.steps||[]).map((step,i)=><View key={String(i)} style={{paddingVertical:10,borderBottomWidth:1,borderBottomColor:C.line}}><Text style={s.settingTitle}>{i+1}. {step.title||step.action||step.description}</Text><Text style={{fontSize:11,color:agentCompletedSteps.includes(step.id)?C.green:C.muted,marginTop:3}}>{agentCompletedSteps.includes(step.id)?'✓ সম্পন্ন':'অপেক্ষমাণ / পরিকল্পিত'}</Text><Text style={s.settingSub}>{step.description||step.detail||''}</Text>{step.requires_confirmation?<Text style={{color:C.coral,fontSize:11,marginTop:4}}>Your approval is required</Text>:null}{(step.kind==='device_action'||step.kind==='web_action')&&step.action&&step.action.type!=='none'?<><Text style={s.settingSub}>{describeDeviceAction(step.action)}</Text><PrimaryButton small title="Review & Run" onPress={()=>confirmDeviceAction(step.action,'MAYA Agent-এর অনুমতি',()=>setAgentCompletedSteps(old=>old.includes(step.id)?old:[...old,step.id]))}/></>:null}</View>)}<Text style={s.settingSub}>সম্পন্ন: {agentCompletedSteps.length}/{(agentPlan.steps||[]).length} ধাপ। প্রতিটি কাজের আগে আলাদা অনুমতি লাগে; অন্য ধাপগুলো পরিকল্পনা হিসেবেই থাকবে।</Text></View>:null}</ScrollView>;
 
-  const vision=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="Visual Hub" sub="Choose a photo or screenshot to analyse" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>Capture or Choose an Image</Text><Text style={s.settingSub}>ক্যামেরা দিয়ে নতুন ছবি তুলতে পারো, অথবা Gallery থেকে আগে নেওয়া স্ক্রিনশট বেছে নিতে পারো। বিশ্লেষণের আগে ছবিটি Gemini সার্ভারে পাঠানো হবে।</Text><TextInput value={visionQuestion} onChangeText={setVisionQuestion} placeholder="ছবিটি সম্পর্কে কী জানতে চাও? (ঐচ্ছিক)" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title="Take a Photo" onPress={()=>chooseVisionImage('camera')}/><PrimaryButton title="Choose from Gallery" secondary onPress={()=>chooseVisionImage('gallery')}/>{visionBusy?<View style={{padding:16,alignItems:'center'}}><ActivityIndicator color={C.mint}/><Text style={s.settingSub}>MAYA is analysing the image...</Text></View>:null}{visionImage?<Image source={{uri:visionImage}} style={{width:'100%',height:210,borderRadius:14,resizeMode:'contain',backgroundColor:C.bg}}/>:null}{visionResult?<View style={{padding:14,backgroundColor:C.surface2,borderRadius:14}}><Text style={s.settingTitle}>MAYA-র বিশ্লেষণ</Text><Text style={s.bubbleText}>{visionResult}</Text></View>:null}</View><View style={s.settingCard}><Text style={s.settingTitle}>Live screen access</Text><Text style={s.settingSub}>এই সংস্করণে অন্য অ্যাপের স্ক্রিন স্বয়ংক্রিয়ভাবে বা গোপনে দেখা হয় না। Android-এর নিরাপদ সীমার কারণে তুমি নিজে স্ক্রিনশট নিয়ে Gallery থেকে দিলে MAYA সেটি বিশ্লেষণ করবে।</Text></View></ScrollView>;
+  const vision=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled">
+    <Header title="Visual Hub" sub="Camera, screenshots and consent-based screen sharing" onBack={()=>setScreen('home')}/>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Capture or Choose an Image</Text>
+      <Text style={s.settingSub}>ক্যামেরা দিয়ে নতুন ছবি তুলতে পারো, অথবা Gallery থেকে আগে নেওয়া স্ক্রিনশট বেছে নিতে পারো। বিশ্লেষণের আগে ছবিটি Gemini সার্ভারে পাঠানো হবে।</Text>
+      <TextInput value={visionQuestion} onChangeText={setVisionQuestion} placeholder="ছবিটি সম্পর্কে কী জানতে চাও? (ঐচ্ছিক)" placeholderTextColor={C.muted} style={s.noteInput}/>
+      <PrimaryButton title="Take a Photo" onPress={()=>chooseVisionImage('camera')}/>
+      <PrimaryButton title="Choose from Gallery" secondary onPress={()=>chooseVisionImage('gallery')}/>
+      {visionBusy?<View style={{padding:16,alignItems:'center'}}><ActivityIndicator color={C.mint}/><Text style={s.settingSub}>MAYA is analysing the image...</Text></View>:null}
+      {visionImage?<Image source={{uri:visionImage}} style={{width:'100%',height:210,borderRadius:14,resizeMode:'contain',backgroundColor:C.bg}}/>:null}
+      {visionResult?<View style={{padding:14,backgroundColor:C.surface2,borderRadius:14}}><Text style={s.settingTitle}>MAYA-র বিশ্লেষণ</Text><Text style={s.bubbleText}>{visionResult}</Text></View>:null}
+    </View>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Live Screen Awareness</Text>
+      <Text style={s.settingSub}>শুরু করলে Android একটি system consent prompt দেখাবে। অনুমতি দিলে MAYA foreground notification-সহ তোমার screen-এর low-resolution frame এই ফোনে capture করবে। Gemini-তে পাঠানো হবে কেবল তুমি “Analyze Current Screen” চাপলে।</Text>
+      <PrimaryButton title={screenCapturePending?'Waiting for Android permission...':screenCaptureOn?'Screen sharing is active':'Start Screen Sharing'} onPress={startScreenSharing} disabled={screenCapturePending||screenCaptureOn}/>
+      <PrimaryButton title="Stop Screen Sharing" secondary onPress={stopScreenSharing} disabled={!screenCaptureOn&&!screenCapturePending}/>
+      {screenCaptureOn?<Text style={{color:C.green,fontSize:11,fontWeight:'800'}}>● SCREEN SHARING ACTIVE — stop button বা Android notification দিয়ে MAYA-তে ফিরে আসো।</Text>:null}
+      {screenFrame?<Image source={{uri:'data:image/jpeg;base64,'+screenFrame}} style={{width:'100%',height:220,borderRadius:14,resizeMode:'contain',backgroundColor:C.bg}}/>:null}
+      <PrimaryButton title={visionBusy?'Analysing...':'Analyze Current Screen'} secondary onPress={analyzeCurrentScreen} disabled={!screenCaptureOn||!screenFrame||visionBusy}/>
+      <Text style={s.settingSub}>Screen sharing বন্ধ করলে frame capture বন্ধ হবে। কোনো গোপন capture নেই; Android-এর অনুমতি ও চলমান notification প্রয়োজন।</Text>
+    </View>
+  </ScrollView>;
 
   const toolsScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="Phone Actions" sub="Your approval is required before every action" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>Phone Number</Text><TextInput value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" placeholder="+8801XXXXXXXXX" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title="Open Number in Dialer" onPress={()=>confirmDeviceAction({type:'dial',value:phoneNumber},'ডায়ালার খুলবে?')}/><Text style={s.settingSub}>এটি শুধু Android dialer খুলবে। কল করতে হলে dialer-এ নিজে Call চাপবে।</Text><Text style={s.settingTitle}>SMS Message</Text><TextInput value={smsMessage} onChangeText={setSmsMessage} multiline placeholder="যে বার্তা পাঠাতে চাও..." placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:76,textAlignVertical:'top'}]}/><PrimaryButton title="Open SMS Composer" secondary onPress={()=>confirmDeviceAction({type:'sms',value:phoneNumber,message:smsMessage},'SMS তৈরি করবে?')}/><Text style={s.settingSub}>SMS অ্যাপে বার্তা বসবে; পাঠানোর আগে নিজে দেখে Send চাপবে।</Text></View><View style={s.settingCard}><Text style={s.settingTitle}>Open Apps & Services</Text><Text style={s.settingSub}>ইনস্টল করা থাকলে সংশ্লিষ্ট অ্যাপ খুলতে পারে, নইলে ওয়েবসাইট খুলবে।</Text><View style={{gap:8}}>{['youtube','whatsapp','instagram','telegram','maps','chrome','facebook','gmail'].map(name=><PrimaryButton key={name} small secondary title={name[0].toUpperCase()+name.slice(1)} onPress={()=>openAppShortcut(name)}/>)}</View></View><View style={s.settingCard}><Text style={s.settingTitle}>Safety</Text><Text style={s.settingSub}>MAYA নীরবে কল করে না, SMS পাঠায় না, এবং তোমার অনুমতি ছাড়া অ্যাপ খোলে না। এই ফিচারগুলো Android-এর নিজস্ব dialer/SMS composer ও HTTPS app links ব্যবহার করে।</Text></View></ScrollView>;
 
