@@ -187,10 +187,11 @@ function withMayaVoiceAssistant(config) {
         'class MayaScreenCaptureModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {',
         '  private var receiver: BroadcastReceiver? = null',
         '  override fun getName() = "MayaScreenCapture"',
+        '  @Suppress("DEPRECATION")',
         '  override fun initialize() {',
-        '    super.initialize()',
+        '    super.initialize()'
         '    val filter = IntentFilter().apply { addAction(MayaScreenCaptureContract.ACTION_FRAME); addAction(MayaScreenCaptureContract.ACTION_STARTED); addAction(MayaScreenCaptureContract.ACTION_STOPPED); addAction(MayaScreenCaptureContract.ACTION_DENIED) }',
-        '    receiver = object : BroadcastReceiver() {',
+        '    val localReceiver = object : BroadcastReceiver() {',
         '      override fun onReceive(context: Context?, intent: Intent?) {',
         '        when (intent?.action) {',
         '          MayaScreenCaptureContract.ACTION_FRAME -> { val map = Arguments.createMap(); map.putString("base64", intent.getStringExtra(MayaScreenCaptureContract.EXTRA_BASE64) ?: ""); emit("onScreenCaptureFrame", map) }',
