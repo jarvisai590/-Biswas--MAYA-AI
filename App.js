@@ -166,6 +166,7 @@ export default function App() {
         const wake=extractWakePhraseCommand(transcript);
         if(wake){
           wakeWordPendingCommandRef.current=wake.command;
+          setMessage('');
           wakeWordDetectedRef.current=true;
           voiceTranscriptRef.current='';
           try{ExpoSpeechRecognitionModule.stop();}catch(e){}
