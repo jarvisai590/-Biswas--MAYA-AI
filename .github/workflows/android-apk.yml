@@ -70,9 +70,23 @@ jobs:
           CI: 1
         run: npx expo prebuild --platform android
 
-      - name: Build release APK
+      - name: Build release APK (retry transient repository failures)
         working-directory: android
-        run: ./gradlew --no-daemon --max-workers=2 assembleRelease
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt $attempt/4"
+            if ./gradlew --no-daemon --max-workers=2 --refresh-dependencies assembleRelease; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              wait_seconds=$((attempt * 30))
+              echo "Build failed; retrying in ${wait_seconds}s to recover from temporary Maven/Gradle repository rate limits."
+              sleep "$wait_seconds"
+            fi
+          done
+          echo "Gradle build failed after 4 attempts."
+          exit 1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
