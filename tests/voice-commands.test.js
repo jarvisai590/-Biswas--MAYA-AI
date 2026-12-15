@@ -92,3 +92,12 @@ test('Voice Guardian keeps device actions behind explicit user confirmation', ()
   assert.equal(getVoiceGuardianPolicy({ type: 'open_app' }).requiresUserConfirmation, true);
   assert.equal(getVoiceGuardianPolicy({ type: 'chat' }).isDeviceAction, false);
 });
+
+
+test('recognizes allowlisted Android accessibility navigation commands', () => {
+  assert.deepEqual(parseVoiceDeviceCommand('go back'), { type: 'accessibility_global_action', value: 'back' });
+  assert.deepEqual(parseVoiceDeviceCommand('হোমে যাও'), { type: 'accessibility_global_action', value: 'home' });
+  assert.deepEqual(parseVoiceDeviceCommand('show notifications'), { type: 'accessibility_global_action', value: 'notifications' });
+  assert.deepEqual(parseVoiceDeviceCommand('open quick settings'), { type: 'accessibility_global_action', value: 'quick_settings' });
+  assert.deepEqual(parseVoiceDeviceCommand('show recent apps'), { type: 'accessibility_global_action', value: 'recents' });
+});
