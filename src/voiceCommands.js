@@ -84,6 +84,16 @@ function parseVoiceDeviceCommand(input) {
     return { type: 'open_app', value: app.app };
   }
 
+  const navigationCommands = [
+    { keys: ['go back', 'press back', 'পেছনে যাও', 'ব্যাক করো'], value: 'back' },
+    { keys: ['go home', 'press home', 'হোমে যাও'], value: 'home' },
+    { keys: ['show recent apps', 'open recent apps', 'সাম্প্রতিক অ্যাপ দেখাও'], value: 'recents' },
+    { keys: ['show notifications', 'open notification panel', 'নোটিফিকেশন দেখাও'], value: 'notifications' },
+    { keys: ['open quick settings', 'show quick settings', 'কুইক সেটিংস খোলো'], value: 'quick_settings' }
+  ];
+  const navigationCommand = navigationCommands.find(item => item.keys.includes(command));
+  if (navigationCommand) return { type: 'accessibility_global_action', value: navigationCommand.value };
+
   const settingsCommands = [
     { keys: ['open android settings', 'open phone settings', 'ফোনের সেটিংস খোলো', 'অ্যান্ড্রয়েড সেটিংস খোলো'], value: 'general' },
     { keys: ['open accessibility settings', 'অ্যাক্সেসিবিলিটি সেটিংস খোলো'], value: 'accessibility' },

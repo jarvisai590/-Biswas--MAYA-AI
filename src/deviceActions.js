@@ -21,6 +21,7 @@ export function describeDeviceAction(action) {
   if (action.type === 'open_settings') return 'Android-এর নির্বাচিত Settings পেজ খুলবে; কোনো permission নিজে থেকে চালু হবে না।';
   if (action.type === 'set_alarm') return 'Clock app-এ alarm-এর সময় বসিয়ে review করার screen খুলবে; তোমাকে নিজে Save করতে হবে।';
   if (action.type === 'set_timer') return 'Clock app-এ timer বসিয়ে review করার screen খুলবে; তোমাকে নিজে Start করতে হবে।';
+  if (action.type === 'accessibility_global_action') return 'MAYA Android-এর অনুমোদিত navigation action চালাবে। Accessibility permission Android Settings-এ আলাদাভাবে চালু থাকতে হবে; screen content পড়া হবে না।';
   return 'এই ধাপটি সমর্থিত নয়।';
 }
 
@@ -50,6 +51,15 @@ export async function executeDeviceAction(action) {
       await Linking.openURL(target.web);
       return { opened: true, url: target.web, app: name, fallback: true };
     }
+  }
+  if (action.type === 'accessibility_global_action') {
+    const allowed = ['back', 'home', 'recents', 'notifications', 'quick_settings'];
+    const value = String(action.value || '').toLowerCase();
+    if (!allowed.includes(value)) throw new Error('এই Android navigation action অনুমোদিত নয়।');
+    const nativeModule = NativeModules.MayaScreenCapture;
+    if (!nativeModule?.performGlobalAction) throw new Error('Accessibility navigation-এর জন্য নতুন APK build প্রয়োজন।');
+    await nativeModule.performGlobalAction(value);
+    return { performed: true, action: value };
   }
   if (action.type === 'open_settings') {
     const setting = String(action.value || '').toLowerCase().trim();
