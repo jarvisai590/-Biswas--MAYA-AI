@@ -32,6 +32,12 @@ function withMayaVoiceAssistant(config) {
 
     app.service = app.service.filter((item) => item.$?.['android:name'] !== '.MayaScreenCaptureService');
     app.service.push({ $: { 'android:name': '.MayaScreenCaptureService', 'android:exported': 'false', 'android:foregroundServiceType': 'mediaProjection' } });
+    app.service = app.service.filter((item) => item.$?.['android:name'] !== '.MayaAccessibilityService');
+    app.service.push({
+      $: { 'android:name': '.MayaAccessibilityService', 'android:permission': 'android.permission.BIND_ACCESSIBILITY_SERVICE', 'android:exported': 'true' },
+      'intent-filter': [{ action: [{ $: { 'android:name': 'android.accessibilityservice.AccessibilityService' } }] }],
+      'meta-data': [{ $: { 'android:name': 'android.accessibilityservice', 'android:resource': '@xml/maya_accessibility_service' } }]
+    });
     app.activity = app.activity || [];
     app.activity = app.activity.filter((item) => item.$?.['android:name'] !== '.MayaScreenCapturePermissionActivity');
     app.activity.push({ $: { 'android:name': '.MayaScreenCapturePermissionActivity', 'android:exported': 'false', 'android:excludeFromRecents': 'true', 'android:theme': '@android:style/Theme.Translucent.NoTitleBar' } });
@@ -57,6 +63,35 @@ function withMayaVoiceAssistant(config) {
     fs.mkdirSync(resDir, { recursive: true });
 
     const files = {
+      'MayaAccessibilityService.kt': [
+        'package ' + packageName, '',
+        'import android.accessibilityservice.AccessibilityService',
+        'import android.view.accessibility.AccessibilityEvent',
+        'import android.content.Context',
+        'import android.content.ComponentName',
+        'import android.provider.Settings',
+        'import android.text.TextUtils', '',
+        'class MayaAccessibilityService : AccessibilityService() {',
+        '  companion object {',
+        '    @Volatile private var active: MayaAccessibilityService? = null',
+        '    fun isEnabled(context: Context): Boolean {',
+        '      val expected = ComponentName(context, MayaAccessibilityService::class.java).flattenToString()',
+        '      val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false',
+        '      val splitter = TextUtils.SimpleStringSplitter(\':\'); splitter.setString(enabled)',
+        '      while (splitter.hasNext()) if (splitter.next().equals(expected, ignoreCase = true)) return true',
+        '      return false',
+        '    }',
+        '    fun perform(context: Context, action: Int): Boolean {',
+        '      if (!isEnabled(context)) return false',
+        '      return active?.performGlobalAction(action) ?: false',
+        '    }',
+        '  }',
+        '  override fun onServiceConnected() { super.onServiceConnected(); active = this }',
+        '  override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* Intentionally do not inspect screen content. */ }',
+        '  override fun onInterrupt() {}',
+        '  override fun onDestroy() { if (active === this) active = null; super.onDestroy() }',
+        '}'
+      ].join('\\n'),
       'MayaVoiceInteractionService.kt': [
         'package ' + packageName, '', 'import android.service.voice.VoiceInteractionService', '',
         'class MayaVoiceInteractionService : VoiceInteractionService()'
@@ -241,7 +276,14 @@ function withMayaVoiceAssistant(config) {
         '    val intent = Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, seconds).putExtra(AlarmClock.EXTRA_MESSAGE, label.take(80)).putExtra(AlarmClock.EXTRA_SKIP_UI, false)',
         '    launchSystemIntent(intent, promise, "E_SET_TIMER")',
         '  }',
-        '  @ReactMethod fun addListener(eventName: String) {}',
+        '  @ReactMethod fun isAccessibilityServiceEnabled(promise: Promise) { promise.resolve(MayaAccessibilityService.isEnabled(reactContext)) }',
+        '  @ReactMethod fun openAccessibilitySettings(promise: Promise) { launchSystemIntent(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), promise, "E_ACCESSIBILITY_SETTINGS") }',
+        '  @ReactMethod fun performGlobalAction(action: String, promise: Promise) {',
+        '    val actionId = when (action) { "back" -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK; "home" -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME; "recents" -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS; "notifications" -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS; "quick_settings" -> android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS; else -> { promise.reject("E_INVALID_GLOBAL_ACTION", "This global action is not allowlisted"); return } }',
+        '    if (!MayaAccessibilityService.isEnabled(reactContext)) { promise.reject("E_ACCESSIBILITY_DISABLED", "Enable MAYA in Android Accessibility settings first"); return }',
+        '    if (MayaAccessibilityService.perform(reactContext, actionId)) promise.resolve(true) else promise.reject("E_GLOBAL_ACTION_FAILED", "Android did not perform this action")',
+        '  }',
+        '  @ReactMethod fun addListener(eventName: String) {},
         '  @ReactMethod fun removeListeners(count: Int) {}',
         '  private fun emit(name: String, params: WritableMap) { reactContext.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit(name, params) }',
         '  override fun invalidate() { receiver?.let { try { reactContext.unregisterReceiver(it) } catch (_: Exception) {} }; receiver = null; try { reactContext.stopService(Intent(reactContext, MayaScreenCaptureService::class.java)) } catch (_: Exception) {}; super.invalidate() }',
@@ -255,6 +297,25 @@ function withMayaVoiceAssistant(config) {
     };
 
     Object.entries(files).forEach(([name, source]) => fs.writeFileSync(path.join(javaDir, name), source));
+    fs.writeFileSync(path.join(resDir, 'maya_accessibility_service.xml'), [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"',
+      '  android:accessibilityEventTypes="typeWindowStateChanged"',
+      '  android:accessibilityFeedbackType="feedbackGeneric"',
+      '  android:notificationTimeout="100"',
+      '  android:canRetrieveWindowContent="false"',
+      '  android:canPerformGestures="false"',
+      '  android:canRequestFilterKeyEvents="false"',
+      '  android:description="@string/maya_accessibility_service_description"',
+      ' />'
+    ].join('\\n'));
+    const valuesDir = path.join(mod.modRequest.platformProjectRoot, 'app', 'src', 'main', 'res', 'values');
+    fs.mkdirSync(valuesDir, { recursive: true });
+    const stringsPath = path.join(valuesDir, 'maya_accessibility_strings.xml');
+    fs.writeFileSync(stringsPath, [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<resources><string name="maya_accessibility_service_description">MAYA uses only approved Android navigation actions such as Back, Home, Recents and Notifications. It does not read screen text or inspect app content.</string></resources>'
+    ].join('\\n'));
     fs.writeFileSync(path.join(resDir, 'maya_voice_interaction.xml'), [
       '<?xml version="1.0" encoding="utf-8"?>',
       '<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"',
