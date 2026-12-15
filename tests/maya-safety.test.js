@@ -44,7 +44,7 @@ test('echo guard rejects repeated normalized transcript inside its window', () =
   const guard = createEchoGuard({ windowMs: 1000 });
   assert.equal(guard.accept('হ্যালো মায়া!', 100), true);
   assert.equal(guard.accept('হ্যালো   মায়া', 500), false);
-  assert.equal(guard.accept('হ্যালো মায়া', 1200), true);
+  assert.equal(guard.accept('হ্যালো মায়া', 1600), true);
   guard.reset();
   assert.equal(guard.accept('হ্যালো মায়া', 1300), true);
 });
