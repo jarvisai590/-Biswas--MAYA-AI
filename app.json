@@ -50,7 +50,8 @@
       ],
       "adaptiveIcon": {
         "backgroundColor": "#07152d"
-      }
+      },
+      "minSdkVersion": 24
     },
     "ios": {
       "bundleIdentifier": "com.biswas.mayaai"
