@@ -8,6 +8,13 @@ on:
       - maya/android-7-support
     paths:
       - ".github/workflows/android-apk.yml"
+      - "App.js"
+      - "app.json"
+      - "package.json"
+      - "package-lock.json"
+      - "api/**"
+      - "src/**"
+      - "plugins/**"
 
 permissions:
   contents: read
