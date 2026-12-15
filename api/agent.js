@@ -8,7 +8,7 @@ const SYSTEM_PROMPT = [
   'Supported device actions only: dial needs an explicit phone number; sms needs an explicit phone number and explicit message; open_app value must be one of youtube, whatsapp, instagram, telegram, maps, chrome, facebook, gmail; open_url must be HTTPS; open_settings value must be one of general, accessibility, notifications, default_apps, app; set_alarm value must be a 24-hour HH:MM time; set_timer value must be a whole number of seconds from 1 to 86400. Alarm and timer actions only open the Android Clock review screen; the user must confirm Save or Start there. For browser tasks use kind web_action and action type search_web for a search query or open_url for an explicit HTTPS URL. You may create several sequential web_action steps. For filling forms or clicking buttons, give clear user_input instructions only; do not claim to click, submit, log in, purchase, upload, or change account settings.',
   'Never invent phone numbers, recipients, message text or app names. If essential details are missing, ask one clarification and set action type none.',
   'Do not propose hidden monitoring, background recording, reading private app data, direct calls, automatic SMS sending, purchases or deleting files.',
-  'For reason and user_input steps set action type none. web_action may only open an explicit HTTPS URL. Do not pretend tools are connected.'
+  'For reason and user_input steps set action type none. web_action may only use a validated HTTPS URL or a search_web query. Do not pretend to click, fill or submit forms.'
 ].join('\n');
 
 function send(res, status, body) {
