@@ -341,7 +341,7 @@ export default function App() {
       {keys:['open settings','show settings','সেটিংস খোলো'],screen:'settings'},
       {keys:['open visual hub','open camera','ভিজ্যুয়াল হাব খোলো','ক্যামেরা খোলো'],screen:'vision'},
       {keys:['open agent','start agent','এজেন্ট খোলো'],screen:'agent'},
-      {keys:['go home','open home','হোমে যাও'],screen:'home'},
+      {keys:['open maya home','maya home'],screen:'home'},
       {keys:['open chat','talk to maya','চ্যাট খোলো'],screen:'chat'}
     ];
     const route=routes.find(item=>item.keys.some(key=>command===key||command.includes(key)));
