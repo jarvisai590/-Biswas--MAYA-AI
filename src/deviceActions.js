@@ -74,7 +74,7 @@ export async function executeDeviceAction(action) {
     await nativeModule.setTimer(seconds, String(action.message || 'MAYA timer').slice(0, 80));
     return { opened: true, action: 'set_timer', seconds };
   }
-  if (action.type === 'open_url') {
+  if (action.type === 'search_web') {\n    const query = String(action.value || '').trim();\n    if (!query || query.length > 180 || /[\\u0000-\\u001f]/.test(query)) throw new Error('Search query সঠিক নয়।');\n    const searchUrl = 'https://www.google.com/search?q=' + encodeURIComponent(query);\n    await Linking.openURL(searchUrl);\n    return { opened: true, url: searchUrl, action: 'search_web' };\n  }\n  if (action.type === 'open_url') {
     const candidate = String(action.value || '');
     let parsed;
     try { parsed = new URL(candidate); } catch { throw new Error('ওয়েব ঠিকানাটি সঠিক নয়।'); }
