@@ -449,7 +449,8 @@ export default function App() {
     finally{setVisionBusy(false);}
   };
   const confirmDeviceAction=(action,title='ফোনে কাজ চালাবে?',onSuccess)=>{
-    if(!skillEnabled('device')){Alert.alert('Phone actions skill বন্ধ','Skills থেকে Phone Actions চালু করো।');return;}
+    const browserAction=action?.type==='open_url'||action?.type==='search_web';
+    if(!skillEnabled(browserAction?'agent':'device')){Alert.alert(browserAction?'Agent skill বন্ধ':'Phone actions skill বন্ধ',browserAction?'Skills থেকে Agent চালু করো।':'Skills থেকে Phone Actions চালু করো।');return;}
     const description=describeDeviceAction(action);
     Alert.alert(title,description,[{text:'এখন নয়',style:'cancel'},{text:'চালিয়ে যাও',onPress:async()=>{try{await executeDeviceAction(action);if(onSuccess)onSuccess();}catch(e){Alert.alert('কাজটি করা যায়নি',e.message||'ফোনে এই কাজটি সমর্থিত নয়।');}}}]);
   };
