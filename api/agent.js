@@ -68,7 +68,8 @@ module.exports = async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return send(res, 405, { error: 'Method not allowed' });
   }
-  const apiKey = process.env.GEMINI_API_KEY;
+  const suppliedKey = req.headers['x-maya-gemini-key'];
+  const apiKey = typeof suppliedKey === 'string' && suppliedKey.length >= 20 && suppliedKey.length <= 256 ? suppliedKey : process.env.GEMINI_API_KEY;
   if (!apiKey) return send(res, 503, { error: 'AI service is not configured.' });
   const task = String(req.body?.task || '').trim();
   if (!task || task.length > 4000) return send(res, 400, { error: 'একটি কাজ লিখুন (সর্বোচ্চ ৪০০০ অক্ষর)।' });
