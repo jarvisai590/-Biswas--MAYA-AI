@@ -68,7 +68,7 @@ module.exports = async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return send(res, 405, { error: 'Method not allowed' });
   }
-  const suppliedKey = req.headers['x-maya-gemini-key'];
+  const suppliedKey = (req.headers || {})['x-maya-gemini-key'];
   const apiKey = typeof suppliedKey === 'string' && suppliedKey.length >= 20 && suppliedKey.length <= 256 ? suppliedKey : process.env.GEMINI_API_KEY;
   if (!apiKey) return send(res, 503, { error: 'AI service is not configured.' });
   const task = String(req.body?.task || '').trim();
