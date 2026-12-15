@@ -22,13 +22,17 @@ const APP_ALIASES = [
 
 const WAKE_PHRASES = ['hey maya', 'hello maya', 'হেই মায়া', 'হ্যালো মায়া', 'এই মায়া'];
 
+/**
+ * Only accept a wake phrase at the beginning of a recognition result.
+ * This avoids waking MAYA when the user merely mentions "Hey Maya" mid-sentence.
+ */
 function extractWakePhraseCommand(input) {
   const normalized = normalizeVoiceText(input);
-  const phrase = WAKE_PHRASES.find(item => normalized.includes(item));
+  const phrase = WAKE_PHRASES.find(item => normalized === item || normalized.startsWith(item + ' '));
   if (!phrase) return null;
   return {
     phrase,
-    command: normalized.slice(normalized.indexOf(phrase) + phrase.length).trim()
+    command: normalized.slice(phrase.length).trim()
   };
 }
 

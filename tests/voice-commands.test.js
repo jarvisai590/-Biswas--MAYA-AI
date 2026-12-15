@@ -41,10 +41,13 @@ test('rejects invalid phone numbers and bounds SMS message length', () => {
   assert.equal(action.message.length, 500);
 });
 
-test('detects English and Bengali wake phrases and extracts a following command', () => {
+test('detects English and Bengali wake phrases only at the beginning of the transcript', () => {
   assert.deepEqual(extractWakePhraseCommand('Hey Maya open WhatsApp'), { phrase: 'hey maya', command: 'open whatsapp' });
   assert.deepEqual(extractWakePhraseCommand('হ্যালো মায়া ইউটিউব খোলো'), { phrase: 'হ্যালো মায়া', command: 'ইউটিউব খোলো' });
-  assert.deepEqual(extractWakePhraseCommand('আমি মায়ার সাথে কথা বলছি'), null);
+  assert.deepEqual(extractWakePhraseCommand('Hey Maya'), { phrase: 'hey maya', command: '' });
+  assert.equal(extractWakePhraseCommand('আমি মায়ার সাথে কথা বলছি'), null);
+  assert.equal(extractWakePhraseCommand('I was saying hey maya open WhatsApp'), null);
+  assert.equal(extractWakePhraseCommand('sayhey maya open WhatsApp'), null);
 });
 
 test('recognizes explicit Android settings destinations', () => {
