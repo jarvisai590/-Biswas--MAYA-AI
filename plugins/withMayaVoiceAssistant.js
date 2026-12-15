@@ -91,7 +91,7 @@ function withMayaVoiceAssistant(config) {
         '  override fun onInterrupt() {}',
         '  override fun onDestroy() { if (active === this) active = null; super.onDestroy() }',
         '}'
-      ].join('\\n'),
+      ].join('\n'),
       'MayaVoiceInteractionService.kt': [
         'package ' + packageName, '', 'import android.service.voice.VoiceInteractionService', '',
         'class MayaVoiceInteractionService : VoiceInteractionService()'
@@ -313,7 +313,7 @@ function withMayaVoiceAssistant(config) {
     fs.writeFileSync(path.join(valuesDir, 'maya_accessibility_strings.xml'), [
       '<?xml version="1.0" encoding="utf-8"?>',
       '<resources><string name="maya_accessibility_service_description">MAYA uses only approved Android navigation actions such as Back, Home, Recents and Notifications. It does not read screen text or inspect app content.</string></resources>'
-    ].join('\\n'));
+    ].join('\n'));
 
     fs.writeFileSync(path.join(resDir, 'maya_voice_interaction.xml'), [
       '<?xml version="1.0" encoding="utf-8"?>',
