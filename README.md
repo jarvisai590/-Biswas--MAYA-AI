@@ -1,6 +1,6 @@
 # BISWAS MAYA AI
 
-MAYA is an Android-first AI companion with a matching responsive website.
+MAYA is an Android-first AI companion. **Current development and release scope: Android mobile app only, with Android 7.0 (API 24) as the minimum target.** The companion website is outside the current release scope.
 
 ## Features implemented in code
 - Expo SDK 54 Android app with intro, animated MAYA orb, Gemini chat and local history.
@@ -14,7 +14,7 @@ MAYA is an Android-first AI companion with a matching responsive website.
 - Camera capture and user-selected gallery screenshots analyzed through Gemini Vision, plus an opt-in one-photo facial-expression check that reports uncertainty rather than claiming to know a user's feelings.
 - Agent task planning with explicit confirmation for allowlisted Android intents (dialer, SMS composer, selected apps, HTTPS URLs, Android Settings, Clock alarm and timer review screens).
 - Daily local reminder notification and a Your World dashboard.
-- Responsive companion website with chat, account sign-in, voice output, Visual Hub, Agent planning, Character, Skills, notes and memories.
+- Current release target is the Android mobile app; website work is out of scope for this development phase.
 
 ## Required service configuration
 Vercel Environment Variables:
