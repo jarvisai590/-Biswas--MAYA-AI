@@ -63,3 +63,12 @@ test('recognizes English and Bengali timer durations and rejects excessive value
   assert.deepEqual(parseVoiceDeviceCommand('১০ মিনিটের টাইমার দাও'), { type: 'set_timer', value: '600', message: 'MAYA timer' });
   assert.equal(parseVoiceDeviceCommand('set timer for 25 hours'), null);
 });
+
+
+test('recognizes allowlisted Android accessibility navigation commands', () => {
+  assert.deepEqual(parseVoiceDeviceCommand('go back'), { type: 'accessibility_global_action', value: 'back' });
+  assert.deepEqual(parseVoiceDeviceCommand('হোমে যাও'), { type: 'accessibility_global_action', value: 'home' });
+  assert.deepEqual(parseVoiceDeviceCommand('show notifications'), { type: 'accessibility_global_action', value: 'notifications' });
+  assert.deepEqual(parseVoiceDeviceCommand('open quick settings'), { type: 'accessibility_global_action', value: 'quick_settings' });
+  assert.deepEqual(parseVoiceDeviceCommand('show recent apps'), { type: 'accessibility_global_action', value: 'recents' });
+});
