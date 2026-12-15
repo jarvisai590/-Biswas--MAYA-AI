@@ -315,7 +315,7 @@ function withMayaVoiceAssistant(config) {
     fs.writeFileSync(stringsPath, [
       '<?xml version="1.0" encoding="utf-8"?>',
       '<resources><string name="maya_accessibility_service_description">MAYA uses only approved Android navigation actions such as Back, Home, Recents and Notifications. It does not read screen text or inspect app content.</string></resources>'
-    ].join('\\n'));
+    ].join('\n'));
     fs.writeFileSync(path.join(resDir, 'maya_voice_interaction.xml'), [
       '<?xml version="1.0" encoding="utf-8"?>',
       '<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"',
