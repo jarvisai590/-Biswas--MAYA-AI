@@ -19,6 +19,7 @@ import { createMayaBackup, parseMayaBackup } from './src/backup';
 
 const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.vercel.app').replace(/\/$/, '');
 const STORAGE_KEY = '@biswas_maya_chat_v1';
+const AGENT_RUN_KEY = '@biswas_maya_agent_run_v1';
 const NOTES_KEY = '@biswas_maya_notes_v1';
 const C = { bg:'#050A18', surface:'#0D1730', surface2:'#142342', line:'#24436D', text:'#F4F8FF', muted:'#91A7C8', mint:'#55C8FF', mintDark:'#102D58', lilac:'#A99BFF', coral:'#F2B6A0', green:'#73D6A7' };
 
@@ -115,6 +116,7 @@ export default function App() {
   const [agentPlan,setAgentPlan]=useState(null);
   const [agentBusy,setAgentBusy]=useState(false);
   const [agentCompletedSteps,setAgentCompletedSteps]=useState([]);
+  const [agentRunRestored,setAgentRunRestored]=useState(false);
   const [subAgentBusy,setSubAgentBusy]=useState(false);
   const [subAgentResults,setSubAgentResults]=useState([]);
   const [visionBusy,setVisionBusy]=useState(false);
@@ -148,6 +150,27 @@ export default function App() {
   const [voiceLanguage,setVoiceLanguage]=useState('bn-BD');
   const [voiceLoaded,setVoiceLoaded]=useState(false);
   const voiceSoundRef=useRef(null);
+  useEffect(()=>{
+    let active=true;
+    AsyncStorage.getItem(AGENT_RUN_KEY).then(raw=>{
+      if(!active||!raw)return;
+      try{
+        const saved=JSON.parse(raw);
+        if(saved?.version===1&&saved.plan&&Array.isArray(saved.plan.steps)){
+          setAgentTask(typeof saved.task==='string'?saved.task:'');
+          setAgentPlan(saved.plan);
+          setAgentCompletedSteps(Array.isArray(saved.completedSteps)?saved.completedSteps.filter(id=>saved.plan.steps.some(step=>step.id===id)):[]);
+        }
+      }catch{}
+    }).catch(()=>{}).finally(()=>{if(active)setAgentRunRestored(true);});
+    return ()=>{active=false;};
+  },[]);
+  useEffect(()=>{
+    if(!agentRunRestored)return;
+    if(!agentPlan){AsyncStorage.removeItem(AGENT_RUN_KEY).catch(()=>{});return;}
+    const payload={version:1,task:agentTask,plan:agentPlan,completedSteps:agentCompletedSteps,updatedAt:new Date().toISOString()};
+    AsyncStorage.setItem(AGENT_RUN_KEY,JSON.stringify(payload)).catch(()=>{});
+  },[agentRunRestored,agentTask,agentPlan,agentCompletedSteps]);
   useEffect(()=>{
     const nativeModule=NativeModules.MayaScreenCapture;
     if(Platform.OS==='web'||!nativeModule)return;
@@ -424,6 +447,7 @@ export default function App() {
   };
   const disableReminder=async()=>{const reminderId=await AsyncStorage.getItem('@maya_daily_notification_id');if(reminderId)await Notifications.cancelScheduledNotificationAsync(reminderId).catch(()=>{});await AsyncStorage.removeItem('@maya_daily_notification_id');await AsyncStorage.setItem('@maya_daily_notification','no');setNotificationOn(false);Alert.alert('বন্ধ হয়েছে','দৈনিক reminder বন্ধ করা হয়েছে।');};
   const submitAuth=async(create)=>{if(authBusy)return;setAuthBusy(true);try{const result=create?await signUp(email.trim(),password,displayName.trim()):await signIn(email.trim(),password);if(result.error)throw result.error;if(create&&!result.data.session)Alert.alert('Email যাচাই','তোমার Emailে verification link পাঠানো হয়েছে।');else{setAccount(result.data.user);setScreen('home');Alert.alert('সফল','MAYA account-এ Sign In হয়েছে।');}}catch(e){Alert.alert('Sign In হয়নি',e.message||'আবার চেষ্টা করো।');}finally{setAuthBusy(false);}};
+  const clearAgentRun=()=>{setAgentPlan(null);setAgentCompletedSteps([]);AsyncStorage.removeItem(AGENT_RUN_KEY).catch(()=>{});};
   const runAgent=async()=>{if(!skillEnabled('agent')){Alert.alert('Agent skill বন্ধ','Skills থেকে Agent চালু করো।');return;}if(!agentTask.trim()||agentBusy)return;setAgentBusy(true);setAgentPlan(null);setAgentCompletedSteps([]);try{const result=await planTask(agentTask.trim());setAgentPlan({...result.plan,execution:result.execution});}catch(e){Alert.alert('Agent সমস্যা',e.message||'আবার চেষ্টা করো।');}finally{setAgentBusy(false);}};
   const runSubAgentReview=async()=>{if(!skillEnabled('subagents')){Alert.alert('Sub-agents বন্ধ','Skills থেকে Sub-agents চালু করো।');return;}if(!agentTask.trim()||subAgentBusy)return;setSubAgentBusy(true);setSubAgentResults([]);try{const result=await runSubAgentAnalysis(agentTask.trim());setSubAgentResults(result.results||[]);}catch(e){Alert.alert('Sub-agent সমস্যা',e.message||'আবার চেষ্টা করো।');}finally{setSubAgentBusy(false);}};
   const startScreenSharing=async()=>{
@@ -590,7 +614,7 @@ export default function App() {
     {notes.length===0?<View style={s.settingCard}><Text style={s.settingSub}>এখনো কোনো Notes নেই। তোমার ভাবনা বা পরিকল্পনা এখানে লিখে রাখো।</Text></View>:notes.map(n=><View key={n.id} style={s.noteCard}><View style={{flex:1}}><Text style={s.settingTitle}>{n.title}</Text><Text style={s.settingSub}>{n.content}</Text><Text style={s.noteDate}>{new Date(n.createdAt).toLocaleDateString()}</Text></View><Pressable onPress={()=>deleteNote(n.id)}><Text style={{color:'#F2A59B',fontSize:12,fontWeight:'800'}}>Delete</Text></Pressable></View>)}
   </ScrollView>;
 
-  const agent=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="MAYA Agent" sub="Plan tasks step by step" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>What needs to be done?</Text><TextInput value={agentTask} onChangeText={setAgentTask} multiline placeholder="যেমন: আগামীকালের কাজের তালিকা তৈরি করো" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:100,textAlignVertical:'top'}]}/><PrimaryButton title={agentBusy?'Planning...':'Create Plan'} onPress={runAgent} disabled={agentBusy||!agentTask.trim()}/><Text style={s.settingSub}>Agent পরিকল্পনা তৈরি করে। Phone Actions, Browser Search এবং HTTPS page প্রতিটি ধাপে তোমার আলাদা অনুমতি নিয়ে চালায়। Form পূরণ, login, click, submit, purchase বা upload তুমি নিজে করবে; MAYA নির্দেশনা দেবে, নিজে submit করবে না।</Text></View><View style={s.settingCard}><Text style={s.settingTitle}>Sub-agents দিয়ে আলাদা বিশ্লেষণ</Text><Text style={s.settingSub}>Three AI perspectives review the task: planning, analysis, and safety.</Text><PrimaryButton title={subAgentBusy?'Agents are reviewing...':'Run 3 Sub-agents'} secondary onPress={runSubAgentReview} disabled={subAgentBusy||!agentTask.trim()}/>{subAgentResults.map(item=><View key={item.id} style={{paddingVertical:10,borderTopWidth:1,borderTopColor:C.line}}><Text style={s.settingTitle}>{item.name}</Text><Text style={s.settingSub}>{item.result}</Text></View>)}<Text style={s.settingSub}>এটি সমান্তরাল AI বিশ্লেষণ; ওয়েব ব্রাউজিং বা ফোনে কাজ সম্পাদন করে না।</Text></View>{agentPlan?<View style={s.settingCard}><Text style={s.settingTitle}>{agentPlan.summary||'কাজের পরিকল্পনা'}</Text>{(agentPlan.steps||[]).map((step,i)=><View key={String(i)} style={{paddingVertical:10,borderBottomWidth:1,borderBottomColor:C.line}}><Text style={s.settingTitle}>{i+1}. {step.title||step.action||step.description}</Text><Text style={{fontSize:11,color:agentCompletedSteps.includes(step.id)?C.green:C.muted,marginTop:3}}>{agentCompletedSteps.includes(step.id)?'✓ সম্পন্ন':'অপেক্ষমাণ / পরিকল্পিত'}</Text><Text style={s.settingSub}>{step.description||step.detail||''}</Text>{step.requires_confirmation?<Text style={{color:C.coral,fontSize:11,marginTop:4}}>Your approval is required</Text>:null}{(step.kind==='device_action'||step.kind==='web_action')&&step.action&&step.action.type!=='none'?<><Text style={s.settingSub}>{describeDeviceAction(step.action)}</Text><PrimaryButton small title="Review & Run" onPress={()=>confirmDeviceAction(step.action,'MAYA Agent-এর অনুমতি',()=>setAgentCompletedSteps(old=>old.includes(step.id)?old:[...old,step.id]))}/></>:null}</View>)}<Text style={s.settingSub}>সম্পন্ন: {agentCompletedSteps.length}/{(agentPlan.steps||[]).length} ধাপ। প্রতিটি কাজের আগে আলাদা অনুমতি লাগে; অন্য ধাপগুলো পরিকল্পনা হিসেবেই থাকবে।</Text></View>:null}</ScrollView>;
+  const agent=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled"><Header title="MAYA Agent" sub="Plan tasks step by step" onBack={()=>setScreen('home')}/><View style={s.settingCard}><Text style={s.settingTitle}>What needs to be done?</Text><TextInput value={agentTask} onChangeText={setAgentTask} multiline placeholder="যেমন: আগামীকালের কাজের তালিকা তৈরি করো" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:100,textAlignVertical:'top'}]}/><PrimaryButton title={agentBusy?'Planning...':'Create Plan'} onPress={runAgent} disabled={agentBusy||!agentTask.trim()}/><Text style={s.settingSub}>Agent পরিকল্পনা তৈরি করে। Phone Actions, Browser Search এবং HTTPS page প্রতিটি ধাপে তোমার আলাদা অনুমতি নিয়ে চালায়। Form পূরণ, login, click, submit, purchase বা upload তুমি নিজে করবে; MAYA নির্দেশনা দেবে, নিজে submit করবে না।</Text></View><View style={s.settingCard}><Text style={s.settingTitle}>Sub-agents দিয়ে আলাদা বিশ্লেষণ</Text><Text style={s.settingSub}>Three AI perspectives review the task: planning, analysis, and safety.</Text><PrimaryButton title={subAgentBusy?'Agents are reviewing...':'Run 3 Sub-agents'} secondary onPress={runSubAgentReview} disabled={subAgentBusy||!agentTask.trim()}/>{subAgentResults.map(item=><View key={item.id} style={{paddingVertical:10,borderTopWidth:1,borderTopColor:C.line}}><Text style={s.settingTitle}>{item.name}</Text><Text style={s.settingSub}>{item.result}</Text></View>)}<Text style={s.settingSub}>এটি সমান্তরাল AI বিশ্লেষণ; ওয়েব ব্রাউজিং বা ফোনে কাজ সম্পাদন করে না।</Text></View>{agentPlan?<View style={s.settingCard}><Text style={s.settingTitle}>{agentPlan.summary||'কাজের পরিকল্পনা'}</Text><Text style={s.settingSub}>{agentRunRestored?'এই পরিকল্পনা ও সম্পন্ন ধাপ ফোনে সংরক্ষিত থাকে; অ্যাপ বন্ধ করে ফিরলেও চালিয়ে যেতে পারবে।':'পরিকল্পনা সংরক্ষণ হচ্ছে…'}</Text>{(agentPlan.steps||[]).map((step,i)=><View key={String(i)} style={{paddingVertical:10,borderBottomWidth:1,borderBottomColor:C.line}}><Text style={s.settingTitle}>{i+1}. {step.title||step.action||step.description}</Text><Text style={{fontSize:11,color:agentCompletedSteps.includes(step.id)?C.green:C.muted,marginTop:3}}>{agentCompletedSteps.includes(step.id)?'✓ সম্পন্ন':'অপেক্ষমাণ / পরিকল্পিত'}</Text><Text style={s.settingSub}>{step.description||step.detail||''}</Text>{step.requires_confirmation?<Text style={{color:C.coral,fontSize:11,marginTop:4}}>Your approval is required</Text>:null}{(step.kind==='device_action'||step.kind==='web_action')&&step.action&&step.action.type!=='none'?<><Text style={s.settingSub}>{describeDeviceAction(step.action)}</Text><PrimaryButton small title="Review & Run" onPress={()=>confirmDeviceAction(step.action,'MAYA Agent-এর অনুমতি',()=>setAgentCompletedSteps(old=>old.includes(step.id)?old:[...old,step.id]))}/></>:null}</View>)}<Text style={s.settingSub}>সম্পন্ন: {agentCompletedSteps.length}/{(agentPlan.steps||[]).length} ধাপ। প্রতিটি কাজের আগে আলাদা অনুমতি লাগে; অন্য ধাপগুলো পরিকল্পনা হিসেবেই থাকবে।</Text><PrimaryButton title="Clear Saved Plan" secondary onPress={clearAgentRun}/></View>:null}</ScrollView>;
 
   const vision=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled">
     <Header title="Visual Hub" sub="Camera, screenshots and consent-based screen sharing" onBack={()=>setScreen('home')}/>
