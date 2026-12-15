@@ -94,3 +94,52 @@ test('does not return an executable action for a reason-only step', async () => 
   assert.equal(result.statusCode, 200);
   assert.equal(result.payload.plan.steps[0].action.type, 'none');
 });
+
+test('allows safe guided browser search steps but requires confirmation', async () => {
+  const result = await invoke({
+    body: { task: 'ওয়েবে তথ্য খুঁজে দাও' },
+    fetchImpl: geminiResponse({
+      summary: 'ওয়েব অনুসন্ধান',
+      steps: [
+        { kind: 'web_action', title: 'Search', action: { type: 'search_web', value: 'Bangladesh weather forecast' } },
+        { kind: 'user_input', title: 'Review results', description: 'ফলাফলগুলো নিজে দেখে নাও।', action: { type: 'open_url', value: 'https://example.com' } }
+      ]
+    })
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.payload.plan.steps[0].action.type, 'search_web');
+  assert.equal(result.payload.plan.steps[0].requires_confirmation, true);
+  assert.equal(result.payload.plan.steps[1].action.type, 'none');
+});
+
+test('rejects unsafe private-network and credentialed browser URLs', async () => {
+  const result = await invoke({
+    body: { task: 'ওয়েব ঠিকানা খোলো' },
+    fetchImpl: geminiResponse({
+      summary: 'URL checks',
+      steps: [
+        { kind: 'web_action', action: { type: 'open_url', value: 'https://192.168.1.1/admin' } },
+        { kind: 'web_action', action: { type: 'open_url', value: 'https://user:pass@example.com/' } }
+      ]
+    })
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.payload.plan.steps[0].action.type, 'none');
+  assert.equal(result.payload.plan.steps[1].action.type, 'none');
+});
+
+test('rejects empty or control-character browser search queries', async () => {
+  const result = await invoke({
+    body: { task: 'search' },
+    fetchImpl: geminiResponse({
+      summary: 'Search validation',
+      steps: [
+        { kind: 'web_action', action: { type: 'search_web', value: '   ' } },
+        { kind: 'web_action', action: { type: 'search_web', value: 'bad\\nquery' } }
+      ]
+    })
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.payload.plan.steps[0].action.type, 'none');
+  assert.equal(result.payload.plan.steps[1].action.type, 'none');
+});
