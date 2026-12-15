@@ -81,7 +81,8 @@ export async function executeDeviceAction(action) {
     const searchUrl = 'https://www.google.com/search?q=' + encodeURIComponent(query);
     await Linking.openURL(searchUrl);
     return { opened: true, url: searchUrl, action: 'search_web' };
-  }\n  if (action.type === 'open_url') {
+  }
+  if (action.type === 'open_url') {
     const candidate = String(action.value || '');
     let parsed;
     try { parsed = new URL(candidate); } catch { throw new Error('ওয়েব ঠিকানাটি সঠিক নয়।'); }
