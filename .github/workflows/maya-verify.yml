@@ -42,9 +42,9 @@ jobs:
           if [ -z "$SDKMANAGER" ]; then echo "sdkmanager not found"; exit 1; fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
-      - name: Verify Android minimum SDK is API 24 (Android 7.0+)
+      - name: Verify configured Android minimum SDK is API 24 (Android 7.0+)
         run: |
-          grep -R -E "minSdkVersion[[:space:]]*=?[[:space:]]*24|minSdk[[:space:]]*=[[:space:]]*24" android/app/build.gradle android/build.gradle
+          node -e "const c=require('./app.json'); if(c.expo.android.minSdkVersion !== 24) { console.error('Expected Android minSdkVersion 24'); process.exit(1); }"
       - name: Verify Android resources and Kotlin (no APK)
         working-directory: android
         run: ./gradlew --no-daemon --max-workers=2 :app:processReleaseResources :app:compileReleaseKotlin
