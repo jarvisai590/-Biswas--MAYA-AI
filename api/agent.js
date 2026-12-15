@@ -2,7 +2,7 @@
 const MODEL = 'gemini-3.8-flash';
 const SYSTEM_PROMPT = [
   'You are MAYA task planner. Return JSON only.',
-  'Shape: {"summary":"...","needs_clarification":false,"clarification_question":"","steps":[{"id":"step-1","title":"...","description":"...","kind":"reason|device_action|web_action|user_input","requires_confirmation":true,"action":{"type":"dial|sms|open_app|open_url|open_settings|set_alarm|set_timer|none","value":"","message":""}}]}',
+  'Shape: {"summary":"...","needs_clarification":false,"clarification_question":"","steps":[{"id":"step-1","title":"...","description":"...","kind":"reason|device_action|web_action|user_input","requires_confirmation":true,"action":{"type":"dial|sms|open_app|open_url|search_web|open_settings|set_alarm|set_timer|none","value":"","message":""}}]}',
   'Use the user language, especially natural Bengali. Maximum 8 steps.',
   'Never claim an action already happened. All device_action and web_action steps require confirmation.',
   'Supported device actions only: dial needs an explicit phone number; sms needs an explicit phone number and explicit message; open_app value must be one of youtube, whatsapp, instagram, telegram, maps, chrome, facebook, gmail; open_url must be HTTPS; open_settings value must be one of general, accessibility, notifications, default_apps, app; set_alarm value must be a 24-hour HH:MM time; set_timer value must be a whole number of seconds from 1 to 86400. Alarm and timer actions only open the Android Clock review screen; the user must confirm Save or Start there. For browser tasks use kind web_action and action type search_web for a search query or open_url for an explicit HTTPS URL. You may create several sequential web_action steps. For filling forms or clicking buttons, give clear user_input instructions only; do not claim to click, submit, log in, purchase, upload, or change account settings.',
@@ -24,7 +24,19 @@ function cleanPlan(value) {
     let valueText = String(a.value || '').slice(0, 500);
     const message = String(a.message || '').slice(0, 500);
     if (type === 'open_app' && !['youtube', 'whatsapp', 'instagram', 'telegram', 'maps', 'chrome', 'facebook', 'gmail'].includes(valueText.toLowerCase())) type = 'none';
-    if (type === 'open_url') {\n      try { const parsed = new URL(valueText); if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password || parsed.hostname === 'localhost' || parsed.hostname.endsWith('.local') || /^127\\./.test(parsed.hostname) || /^10\\./.test(parsed.hostname) || /^192\\.168\\./.test(parsed.hostname) || /^169\\.254\\./.test(parsed.hostname)) type = 'none'; else valueText = parsed.toString(); } catch { type = 'none'; }\n    }\n    if (type === 'search_web' && (!valueText.trim() || valueText.length > 180 || /[\\u0000-\\u001f]/.test(valueText))) type = 'none';
+    if (type === 'open_url') {
+      try {
+        const parsed = new URL(valueText);
+        const host = parsed.hostname.toLowerCase();
+        const privateHost = host === 'localhost' || host.endsWith('.local') ||
+          host === '::1' || host.startsWith('fc') || host.startsWith('fd') ||
+          /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
+          /^169\.254\./.test(host) || /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host);
+        if (parsed.protocol !== 'https:' || !host || parsed.username || parsed.password || privateHost) type = 'none';
+        else valueText = parsed.toString();
+      } catch { type = 'none'; }
+    }
+    if (type === 'search_web' && (!valueText.trim() || valueText.length > 180 || /[\u0000-\u001f]/.test(valueText))) type = 'none';
     if (type === 'open_settings' && !['general', 'accessibility', 'notifications', 'default_apps', 'app'].includes(valueText.toLowerCase())) type = 'none';
     if (type === 'set_alarm' && !/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(valueText)) type = 'none';
     if (type === 'set_timer' && (!/^\d{1,5}$/.test(valueText) || Number(valueText) < 1 || Number(valueText) > 86400)) type = 'none';
