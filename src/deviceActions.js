@@ -58,6 +58,15 @@ export async function executeDeviceAction(action) {
     await nativeModule.openSystemSetting(setting);
     return { opened: true, setting };
   }
+  if (action.type === 'accessibility_global_action') {
+    const allowed = ['back', 'home', 'recents', 'notifications', 'quick_settings'];
+    const value = String(action.value || '').toLowerCase();
+    if (!allowed.includes(value)) throw new Error('এই Android navigation action অনুমোদিত নয়।');
+    const nativeModule = NativeModules.MayaScreenCapture;
+    if (!nativeModule?.performGlobalAction) throw new Error('Accessibility navigation-এর জন্য নতুন APK build প্রয়োজন।');
+    await nativeModule.performGlobalAction(value);
+    return { performed: true, action: value };
+  }
   if (action.type === 'set_alarm') {
     const match = String(action.value || '').match(/^([01]?[0-9]|2[0-3]):([0-5][0-9])$/);
     if (!match) throw new Error('Alarm-এর সময় HH:MM 24-hour format-এ দিতে হবে।');
