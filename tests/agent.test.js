@@ -135,7 +135,7 @@ test('rejects empty or control-character browser search queries', async () => {
       summary: 'Search validation',
       steps: [
         { kind: 'web_action', action: { type: 'search_web', value: '   ' } },
-        { kind: 'web_action', action: { type: 'search_web', value: 'bad\\nquery' } }
+        { kind: 'web_action', action: { type: 'search_web', value: 'bad\nquery' } }
       ]
     })
   });
