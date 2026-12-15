@@ -394,7 +394,7 @@ export default function App() {
       {keys:['open settings','show settings','সেটিংস খোলো'],screen:'settings'},
       {keys:['open visual hub','open camera','ভিজ্যুয়াল হাব খোলো','ক্যামেরা খোলো'],screen:'vision'},
       {keys:['open agent','start agent','এজেন্ট খোলো'],screen:'agent'},
-      {keys:['go home','open home','হোমে যাও'],screen:'home'},
+      {keys:['open maya home','maya home'],screen:'home'},
       {keys:['open chat','talk to maya','চ্যাট খোলো'],screen:'chat'}
     ];
     const route=routes.find(item=>item.keys.some(key=>command===key||command.includes(key)));
@@ -404,7 +404,7 @@ export default function App() {
     if(command==='stop'||command==='stop listening'||command==='বন্ধ করো'||command==='থামো'){stopVoiceInput();return;}
     const deviceAction=parseVoiceDeviceCommand(spoken);
     if(deviceAction){
-      const title=deviceAction.type==='open_app'?deviceAction.value+' খুলবে?':deviceAction.type==='dial'?'এই নম্বরে কল করার জন্য Dialer খুলবে?':deviceAction.type==='sms'?'এই SMS বার্তাটি Messages অ্যাপে খুলবে?':deviceAction.type==='set_alarm'?'Clock-এ Alarm review করবে?':deviceAction.type==='set_timer'?'Clock-এ Timer review করবে?':'Android Settings খুলবে?';
+      const title=deviceAction.type==='open_app'?deviceAction.value+' খুলবে?':deviceAction.type==='dial'?'এই নম্বরে কল করার জন্য Dialer খুলবে?':deviceAction.type==='sms'?'এই SMS বার্তাটি Messages অ্যাপে খুলবে?':deviceAction.type==='set_alarm'?'Clock-এ Alarm review করবে?':deviceAction.type==='set_timer'?'Clock-এ Timer review করবে?':deviceAction.type==='accessibility_global_action'?'Android navigation action চালাবে?':'Android Settings খুলবে?';
       confirmDeviceAction(deviceAction,title);
       return;
     }
@@ -662,6 +662,17 @@ export default function App() {
       <TextInput value={timerMinutes} onChangeText={setTimerMinutes} keyboardType="number-pad" placeholder="Timer minutes" placeholderTextColor={C.muted} style={s.noteInput}/>
       <PrimaryButton title="Set Timer in Clock" secondary onPress={()=>confirmDeviceAction({type:'set_timer',value:String(Number(timerMinutes)*60),message:'MAYA timer'},'Clock-এ Timer review করবে?')}/>
       <Text style={s.settingSub}>Voice examples: “Set alarm for 7:30 PM”, “সকাল ৭টায় অ্যালার্ম দাও”, “Set timer for 10 minutes”.</Text>
+    </View>
+    <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Accessibility Navigation (Optional)</Text>
+      <Text style={s.settingSub}>MAYA can perform only five Android system actions: Back, Home, Recent Apps, Notifications and Quick Settings. Enable MAYA manually in Android Accessibility settings. This service does not read screen text, inspect other apps, tap arbitrary controls or send messages.</Text>
+      <PrimaryButton title="Open Accessibility Permission Settings" onPress={async()=>{try{const nativeModule=NativeModules.MayaScreenCapture;if(!nativeModule?.openAccessibilitySettings)throw new Error('নতুন APK build প্রয়োজন।');await nativeModule.openAccessibilitySettings();}catch(e){Alert.alert('Settings খোলা যায়নি',e.message||'আবার চেষ্টা করো।');}}}/>
+      <PrimaryButton title="Back" secondary onPress={()=>confirmDeviceAction({type:'accessibility_global_action',value:'back'},'ফোনে Back action চালাবে?')}/>
+      <PrimaryButton title="Home" secondary onPress={()=>confirmDeviceAction({type:'accessibility_global_action',value:'home'},'ফোনে Home action চালাবে?')}/>
+      <PrimaryButton title="Recent Apps" secondary onPress={()=>confirmDeviceAction({type:'accessibility_global_action',value:'recents'},'Recent Apps খুলবে?')}/>
+      <PrimaryButton title="Notifications" secondary onPress={()=>confirmDeviceAction({type:'accessibility_global_action',value:'notifications'},'Notification panel খুলবে?')}/>
+      <PrimaryButton title="Quick Settings" secondary onPress={()=>confirmDeviceAction({type:'accessibility_global_action',value:'quick_settings'},'Quick Settings খুলবে?')}/>
+      <Text style={s.settingSub}>Voice commands: “go back”, “go home”, “show notifications”, “open quick settings”, “show recent apps”. প্রতিটি action-এর আগে confirmation দেখাবে।</Text>
     </View>
     <View style={s.settingCard}>
       <Text style={s.settingTitle}>Android Settings</Text>
