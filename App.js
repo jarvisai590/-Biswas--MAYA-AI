@@ -373,6 +373,10 @@ export default function App() {
     if(introPermissionBusy)return;
     setIntroPermissionBusy(kind);
     try{
+      if(introPermissions[kind]==='denied'){
+        await Linking.openSettings();
+        return;
+      }
       let result;
       if(kind==='microphone')result=await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       else if(kind==='camera')result=await ImagePicker.requestCameraPermissionsAsync();
