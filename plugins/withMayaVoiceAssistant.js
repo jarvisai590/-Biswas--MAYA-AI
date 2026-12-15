@@ -91,7 +91,7 @@ function withMayaVoiceAssistant(config) {
         '  override fun onInterrupt() {}',
         '  override fun onDestroy() { if (active === this) active = null; super.onDestroy() }',
         '}'
-      ].join('\\n'),
+      ].join('\n'),
       'MayaVoiceInteractionService.kt': [
         'package ' + packageName, '', 'import android.service.voice.VoiceInteractionService', '',
         'class MayaVoiceInteractionService : VoiceInteractionService()'
