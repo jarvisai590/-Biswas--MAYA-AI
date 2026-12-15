@@ -66,3 +66,29 @@ test('recognizes English and Bengali timer durations and rejects excessive value
   assert.deepEqual(parseVoiceDeviceCommand('১০ মিনিটের টাইমার দাও'), { type: 'set_timer', value: '600', message: 'MAYA timer' });
   assert.equal(parseVoiceDeviceCommand('set timer for 25 hours'), null);
 });
+
+const { createEchoGuard, normalizeTranscript, getVoiceGuardianPolicy } = require('../src/voiceGuardian');
+
+test('normalizes speech transcripts for echo comparison', () => {
+  assert.equal(normalizeTranscript('  হ্যালো, MAYA!  '), 'হ্যালো maya');
+});
+test('Echo Guard suppresses repeated final transcripts inside its time window', () => {
+  const guard = createEchoGuard({ windowMs: 2000 });
+  assert.equal(guard.accept('Open WhatsApp', 1000), true);
+  assert.equal(guard.accept('open whatsapp!', 1800), false);
+  assert.equal(guard.accept('open whatsapp', 4100), true);
+  assert.equal(guard.accept('Open WhatsApp', 4200), false);
+  guard.reset();
+  assert.equal(guard.accept('Open WhatsApp', 4300), true);
+});
+test('Echo Guard allows different commands and rejects empty transcripts', () => {
+  const guard = createEchoGuard();
+  assert.equal(guard.accept('', 1000), false);
+  assert.equal(guard.accept('Open WhatsApp', 1100), true);
+  assert.equal(guard.accept('Open YouTube', 1200), true);
+});
+test('Voice Guardian keeps device actions behind explicit user confirmation', () => {
+  assert.deepEqual(getVoiceGuardianPolicy({ type: 'dial' }), { isDeviceAction: true, isSensitive: true, requiresUserConfirmation: true, biometricSpeakerVerificationAvailable: false });
+  assert.equal(getVoiceGuardianPolicy({ type: 'open_app' }).requiresUserConfirmation, true);
+  assert.equal(getVoiceGuardianPolicy({ type: 'chat' }).isDeviceAction, false);
+});

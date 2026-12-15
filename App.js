@@ -14,6 +14,7 @@ import { planTask, runSubAgents as runSubAgentAnalysis } from './src/agent';
 import { DEFAULT_CHARACTER, DEFAULT_SKILLS, buildCompanionContext } from './src/companion';
 import { executeDeviceAction, describeDeviceAction } from './src/deviceActions';
 import { parseVoiceDeviceCommand, extractWakePhraseCommand } from './src/voiceCommands';
+import { createEchoGuard } from './src/voiceGuardian';
 import { createMayaBackup, parseMayaBackup } from './src/backup';
 
 const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.vercel.app').replace(/\/$/, '');
@@ -78,6 +79,7 @@ export default function App() {
   const [notificationOn,setNotificationOn]=useState(false);
   const [proactiveEnabled,setProactiveEnabled]=useState(false);
   const voiceTranscriptRef=useRef('');
+  const echoGuardRef=useRef(createEchoGuard({windowMs:2200}));
   const voiceAutoSubmitRef=useRef(false);
   const voiceCommandHandlerRef=useRef(null);
   const wakeWordModeRef=useRef(false);
@@ -188,7 +190,15 @@ export default function App() {
           return;
         }
       }
-      if(event.isFinal)voiceTranscriptRef.current=transcript;
+      if(event.isFinal){
+        if(voiceAutoSubmitRef.current&&!echoGuardRef.current.accept(transcript)){
+          voiceTranscriptRef.current='';
+          setMessage('');
+          setLastError('Echo Guard: একই voice command আবার ধরা পড়েছে, তাই পুনরায় চালানো হয়নি।');
+          return;
+        }
+        voiceTranscriptRef.current=transcript;
+      }
     });
     const errorSub=ExpoSpeechRecognitionModule.addListener('error',(event)=>{
       setListening(false);
@@ -722,6 +732,7 @@ export default function App() {
     <View style={s.settingCard}><Text style={s.settingTitle}>{account?account.email:'MAYA Cloud Account'}</Text><Text style={s.settingSub}>{cloudReady?'Cloud login configured':'Supabase URL ও anon key সেট করতে হবে'}</Text>{account?<PrimaryButton title="Sign Out" secondary onPress={async()=>{await signOut();setAccount(null);}}/>:<><TextInput value={displayName} onChangeText={setDisplayName} placeholder="তোমার নাম (Sign up-এর জন্য)" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Password (কমপক্ষে ৬ অক্ষর)" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title={authBusy?'অপেক্ষা করো...':'Sign In'} onPress={()=>submitAuth(false)} disabled={!cloudReady||authBusy||!email||!password}/><PrimaryButton title="নতুন Account তৈরি" secondary onPress={()=>submitAuth(true)} disabled={!cloudReady||authBusy||!email||password.length<6}/></>}</View>
     <Text style={s.sectionTitle}>Preferences & Notifications</Text>
     <View style={s.settingCard}><Text style={s.settingTitle}>MAYA Voice</Text><Text style={s.settingSub}>ElevenLabs-এর নির্বাচিত কণ্ঠে MAYA-র উত্তর শোনো।</Text><PrimaryButton title={voiceEnabled?'ভয়েস চালু আছে — বন্ধ করো':'ভয়েস বন্ধ — চালু করো'} onPress={()=>setVoiceEnabled(value=>!value)} secondary/><PrimaryButton title="Test MAYA Voice" onPress={()=>{setVoiceEnabled(true);speakMayaReply('হ্যালো, আমি মায়া। তোমার সঙ্গে বাংলায় কথা বলতে পেরে ভালো লাগছে।',true);}} secondary/></View>
+    <View style={s.settingCard}><Text style={s.settingTitle}>Voice Guardian & Echo Guard</Text><Text style={s.settingSub}>Echo Guard একই voice transcript অল্প সময়ের মধ্যে বারবার এলে দ্বিতীয়বার process হতে দেয় না। Dial, SMS, Alarm, Timer, Settings ও app actions-এর আগে MAYA দৃশ্যমান confirmation চায়। এটি biometric speaker recognition নয়—শুধু transcript দিয়ে কে কথা বলছে তা নির্ভরযোগ্যভাবে শনাক্ত করা যায় না।</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>Wake Phrase — Hey Maya</Text><Text style={s.settingSub}>While MAYA stays open in the foreground, you can arm a short wake-phrase listener. Say “Hey Maya” or “Hello Maya”; MAYA then listens for one command and turns wake listening off. This is not an always-on system hotword and will stop when the app goes to the background or the phone locks.</Text><PrimaryButton title={wakeWordOn?'Stop Wake Phrase':'Enable Wake Phrase (App Open)'} secondary onPress={wakeWordOn?stopWakeWordMode:startWakeWordMode}/><Text style={s.settingSub}>Android 10 / TECNO device limitations mean this mode cannot promise wake while locked, after reboot, or while MAYA is in the background.</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>Proactive Maya Check-ins</Text><Text style={s.settingSub}>With your permission, Maya can send gentle morning, afternoon and evening check-ins. Notifications are scheduled locally on this phone.</Text><PrimaryButton title={proactiveEnabled?'Turn Check-ins Off':'Enable Daily Check-ins'} onPress={proactiveEnabled?disableProactiveCompanion:enableProactiveCompanion} secondary/><Text style={s.settingSub}>Voice commands: “Open Notes”, “Open Memory”, “Open Settings”, “Open Visual Hub”, or simply tell Maya how you feel.</Text></View>
     <View style={s.settingCard}><Text style={s.settingTitle}>Voice Recognition Language</Text><Text style={s.settingSub}>Choose the language Maya listens for when you tap the microphone.</Text><View style={{flexDirection:'row',gap:8}}><View style={{flex:1}}><PrimaryButton title={voiceLanguage==='bn-BD'?'✓ বাংলা':'বাংলা'} secondary={voiceLanguage!=='bn-BD'} onPress={()=>setVoiceLanguage('bn-BD')}/></View><View style={{flex:1}}><PrimaryButton title={voiceLanguage==='en-US'?'✓ English':'English'} secondary={voiceLanguage!=='en-US'} onPress={()=>setVoiceLanguage('en-US')}/></View></View><Text style={s.settingSub}>This changes speech recognition language only. Your typed chat can still use Bengali or English.</Text></View>
