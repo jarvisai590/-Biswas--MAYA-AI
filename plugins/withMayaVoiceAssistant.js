@@ -297,6 +297,7 @@ function withMayaVoiceAssistant(config) {
     };
 
     Object.entries(files).forEach(([name, source]) => fs.writeFileSync(path.join(javaDir, name), source));
+    // Join XML source lines with actual LF characters so Android's XML parser can read the resource.
     fs.writeFileSync(path.join(resDir, 'maya_accessibility_service.xml'), [
       '<?xml version="1.0" encoding="utf-8"?>',
       '<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"',
