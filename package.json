@@ -20,7 +20,8 @@
     "@supabase/supabase-js": "^2.57.0",
     "expo-image-picker": "~17.0.10",
     "expo-speech-recognition": "sdk-54",
-    "expo-av": "~16.0.7"
+    "expo-av": "~16.0.7",
+    "expo-secure-store": "~15.0.7"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
