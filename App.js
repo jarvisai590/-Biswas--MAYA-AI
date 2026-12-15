@@ -91,6 +91,7 @@ export default function App() {
   const [introSound,setIntroSound]=useState(true);
   const [introPermissions,setIntroPermissions]=useState({microphone:'unknown',camera:'unknown',photos:'unknown',notifications:'unknown'});
   const [introPermissionBusy,setIntroPermissionBusy]=useState('');
+  const [introAccessibilityEnabled,setIntroAccessibilityEnabled]=useState(false);
   const [message,setMessage]=useState('');
   const [messages,setMessages]=useState([{from:'maya',text:'Hello! আমি মায়া. I’m here to listen, help you think, and make everyday tasks easier. What would you like to do today?'}]);
   const [busy,setBusy]=useState(false);
@@ -344,6 +345,30 @@ export default function App() {
     }catch(e){setLastError('Permission status পড়া যায়নি: '+(e.message||''));}
   };
   useEffect(()=>{if(introStep===2)readIntroPermissions();},[introStep]);
+  useEffect(()=>{
+    if(introStep!==2&&introStep!==3)return;
+    const sub=AppState.addEventListener('change',state=>{
+      if(state==='active'){
+        if(introStep===2)readIntroPermissions();
+        if(introStep===3)NativeModules.MayaScreenCapture?.isAccessibilityServiceEnabled?.().then(setIntroAccessibilityEnabled).catch(()=>{});
+      }
+    });
+    return()=>sub.remove();
+  },[introStep]);
+  useEffect(()=>{
+    if(introStep===3)NativeModules.MayaScreenCapture?.isAccessibilityServiceEnabled?.().then(setIntroAccessibilityEnabled).catch(()=>setIntroAccessibilityEnabled(false));
+  },[introStep]);
+  const openIntroSystemSetting=async(setting)=>{
+    try{
+      const module=NativeModules.MayaScreenCapture;
+      if(module?.openSystemSetting)await module.openSystemSetting(setting);
+      else await Linking.openSettings();
+    }catch(e){Alert.alert('Settings খোলা যায়নি',e?.message||'Android Settings থেকে নিজে খুলে নাও।');}
+  };
+  const openIntroAccessibility=async()=>{
+    try{const module=NativeModules.MayaScreenCapture;if(!module?.openAccessibilitySettings)throw new Error('নতুন Android build প্রয়োজন।');await module.openAccessibilitySettings();}
+    catch(e){Alert.alert('Accessibility Settings',e?.message||'Android Settings থেকে MAYA-কে চালু করো।');}
+  };
   const requestIntroPermission=async(kind)=>{
     if(introPermissionBusy)return;
     setIntroPermissionBusy(kind);
@@ -600,7 +625,7 @@ export default function App() {
       {introStep===0?<><Text style={[s.logo,{color:'#EAF6FF',letterSpacing:10}]}>MAYA</Text><Text style={s.introSub}>Tumhari AI. Tumhari awaaz.</Text><Text style={[s.introSub,{marginTop:22,textAlign:'center'}]}>তোমার প্রতিদিনের কাজের স্মার্ট সঙ্গী।</Text></>:null}
       {introStep===1?<><Text style={[s.logo,{color:'#EAF6FF',letterSpacing:8}]}>MAYA</Text><Text style={[s.introBangla,{color:'#8DDCFF'}]}>Tumhari AI. Tumhari awaaz.</Text><Text style={[s.introSub,{textAlign:'center',lineHeight:22}]}>Talk, create, explore, and get things done with your personal AI companion.</Text></>:null}
       {introStep===2?<><Text style={[s.heroTitle,{fontSize:25,textAlign:'center'}]}>অনুমতি সেটআপ</Text><Text style={[s.introSub,{textAlign:'center',lineHeight:21,marginTop:10}]}>প্রতিটি অনুমতি এখানে পরীক্ষা বা চালু করতে পারো। এখনই সব অনুমতি দেওয়া বাধ্যতামূলক নয়।</Text><View style={{width:'100%',maxWidth:340,gap:9,marginTop:18}}>{[{id:'microphone',name:'Microphone',desc:'বাংলা Voice Input ও Wake Phrase',status:introPermissions.microphone,action:()=>requestIntroPermission('microphone')},{id:'camera',name:'Camera',desc:'Visual Hub-এ ছবি তোলা',status:introPermissions.camera,action:()=>requestIntroPermission('camera')},{id:'photos',name:'Photos & Files',desc:'Gallery থেকে ছবি বাছাই',status:introPermissions.photos,action:()=>requestIntroPermission('photos')},{id:'notifications',name:'Notifications',desc:'Reminder ও Maya check-in',status:introPermissions.notifications,action:()=>requestIntroPermission('notifications')}].map(item=><Pressable key={item.id} onPress={item.action} disabled={introPermissionBusy===item.id} style={{padding:11,borderRadius:13,backgroundColor:'#10213D',borderWidth:1,borderColor:item.status==='granted'?'#56B995':'#284A78'}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:'#F4F8FF',fontWeight:'800'}}>{item.name}</Text><Text style={{color:item.status==='granted'?'#56B995':'#8DDCFF',fontSize:11,fontWeight:'800'}}>{introPermissionBusy===item.id?'Checking…':item.status==='granted'?'✓ Allowed':item.status==='denied'?'Denied · Tap to retry':'Tap to allow'}</Text></View><Text style={{color:C.muted,fontSize:11,marginTop:3}}>{item.desc}</Text></Pressable>)}</View><Text style={[s.introSub,{fontSize:11,textAlign:'center',marginTop:9}]}>Contacts, SMS ও Location-এর অনুমতি এখন চাওয়া হচ্ছে না—বর্তমান অ্যাপে এগুলোর জন্য প্রয়োজনীয় পূর্ণ ফিচার চালু নেই।</Text></>:null}
-      {introStep===3?<><Text style={[s.heroTitle,{fontSize:25,textAlign:'center'}]}>অতিরিক্ত সেটআপ</Text><Text style={[s.introSub,{textAlign:'center',lineHeight:21,marginTop:10}]}>কিছু Android সেটিংস চালু করলে Assistant-এর নির্দিষ্ট সুবিধা আরও ভালোভাবে কাজ করতে পারে।</Text><View style={{width:'100%',maxWidth:340,gap:10,marginTop:18}}>{[['Battery Optimization','Allow background activity if needed'],['Display over other apps','Optional floating assistant access'],['Notification Access','Optional notification awareness'],['Accessibility Service','Enable only for specific approved actions'],['Default Assistant','Choose MAYA in Android settings if supported']].map(([name,desc])=><View key={name} style={{padding:12,borderRadius:13,backgroundColor:'#10213D',borderWidth:1,borderColor:'#284A78'}}><Text style={{color:'#F4F8FF',fontWeight:'800'}}>{name}</Text><Text style={{color:C.muted,fontSize:11,marginTop:3}}>{desc}</Text></View>)}</View><Text style={[s.introSub,{textAlign:'center',marginTop:12}]}>তোমার অনুমতি ছাড়া কোনো সেটিং চালু হবে না।</Text></>:null}
+      {introStep===3?<><Text style={[s.heroTitle,{fontSize:25,textAlign:'center'}]}>অতিরিক্ত সেটআপ</Text><Text style={[s.introSub,{textAlign:'center',lineHeight:21,marginTop:10}]}>শুধু প্রয়োজন হলে Android-এর নির্দিষ্ট সেটিংস খুলবে। এগুলো ঐচ্ছিক।</Text><View style={{width:'100%',maxWidth:340,gap:10,marginTop:18}}><Pressable onPress={openIntroAccessibility} style={{padding:12,borderRadius:13,backgroundColor:'#10213D',borderWidth:1,borderColor:introAccessibilityEnabled?'#56B995':'#284A78'}}><View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{color:'#F4F8FF',fontWeight:'800'}}>Accessibility Service</Text><Text style={{color:introAccessibilityEnabled?'#56B995':'#8DDCFF',fontSize:11,fontWeight:'800'}}>{introAccessibilityEnabled?'✓ Enabled':'Open Settings'}</Text></View><Text style={{color:C.muted,fontSize:11,marginTop:3}}>শুধু Android-এর অনুমোদিত Back, Home ও navigation action-এর জন্য। Screen content পড়া হয় না।</Text></Pressable><Pressable onPress={()=>openIntroSystemSetting('default_apps')} style={{padding:12,borderRadius:13,backgroundColor:'#10213D',borderWidth:1,borderColor:'#284A78'}}><Text style={{color:'#F4F8FF',fontWeight:'800'}}>Default Assistant</Text><Text style={{color:C.muted,fontSize:11,marginTop:3}}>Android-এর Default apps settings খুলবে। ফোন সমর্থন করলে MAYA নির্বাচন করতে পারো।</Text></Pressable><Pressable onPress={()=>openIntroSystemSetting('app')} style={{padding:12,borderRadius:13,backgroundColor:'#10213D',borderWidth:1,borderColor:'#284A78'}}><Text style={{color:'#F4F8FF',fontWeight:'800'}}>MAYA App Settings</Text><Text style={{color:C.muted,fontSize:11,marginTop:3}}>Permission, battery ও notification সেটিংস নিজে পর্যালোচনা করো।</Text></Pressable></View><Text style={[s.introSub,{textAlign:'center',marginTop:12}]}>কোনো Accessibility বা Assistant setting তোমার অনুমতি ছাড়া চালু হবে না।</Text></>:null}
       <View style={{width:'100%',maxWidth:340,gap:10,marginTop:24}}>{introStep<3?<PrimaryButton title={introStep===0?'শুরু করি':'Continue'} onPress={()=>setIntroStep(v=>Math.min(3,v+1))}/>:<><PrimaryButton title="সাইন ইন / অ্যাকাউন্ট তৈরি" onPress={()=>setScreen('settings')}/><PrimaryButton title="অতিথি হিসেবে চালিয়ে যাও" secondary onPress={()=>setScreen('home')}/></>}</View>
       <View style={{flexDirection:'row',gap:9,marginTop:20}}>{[0,1,2,3].map(i=><View key={i} style={{width:i===introStep?22:7,height:7,borderRadius:5,backgroundColor:i===introStep?'#55C8FF':'#314363'}}/>)}</View>
     </View>
