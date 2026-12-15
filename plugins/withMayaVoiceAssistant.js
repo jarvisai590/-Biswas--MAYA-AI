@@ -308,7 +308,7 @@ function withMayaVoiceAssistant(config) {
       '  android:canRequestFilterKeyEvents="false"',
       '  android:description="@string/maya_accessibility_service_description"',
       ' />'
-    ].join('\\n'));
+    ].join('\n'));
     const valuesDir = path.join(mod.modRequest.platformProjectRoot, 'app', 'src', 'main', 'res', 'values');
     fs.mkdirSync(valuesDir, { recursive: true });
     const stringsPath = path.join(valuesDir, 'maya_accessibility_strings.xml');
