@@ -103,7 +103,7 @@ function withMayaVoiceAssistant(config) {
         '  override fun onNewSession(args: Bundle): VoiceInteractionSession = MayaVoiceInteractionSession(this)', '}',
         'class MayaVoiceInteractionSession(private val hostContext: android.content.Context) : VoiceInteractionSession(hostContext) {',
         '  override fun onShow(args: Bundle?, showFlags: Int) {', '    super.onShow(args, showFlags)',
-        '    val intent = Intent(hostContext, MainActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP) }',
+        '    val intent = Intent(hostContext, MainActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP); data = android.net.Uri.parse("maya://assistant") }',
         '    startVoiceActivity(intent)', '    hide()', '  }', '}'
       ].join('\n'),
       'MayaScreenCaptureContract.kt': [
