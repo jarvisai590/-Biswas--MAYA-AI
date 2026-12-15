@@ -5,6 +5,7 @@ import {
   Alert, ActivityIndicator
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
 import { Audio } from 'expo-av';
@@ -109,6 +110,10 @@ export default function App() {
   const [noteBody,setNoteBody]=useState('');
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
+  const [geminiKey,setGeminiKey]=useState('');
+  const [geminiKeyInput,setGeminiKeyInput]=useState('');
+  const [geminiKeySaved,setGeminiKeySaved]=useState(false);
+  const [geminiKeyBusy,setGeminiKeyBusy]=useState(false);
   const [displayName,setDisplayName]=useState('');
   const [account,setAccount]=useState(null);
   const [authBusy,setAuthBusy]=useState(false);
@@ -150,6 +155,9 @@ export default function App() {
   const [voiceLanguage,setVoiceLanguage]=useState('bn-BD');
   const [voiceLoaded,setVoiceLoaded]=useState(false);
   const voiceSoundRef=useRef(null);
+  useEffect(()=>{ SecureStore.getItemAsync('maya_gemini_api_key').then(key=>{if(key){setGeminiKey(key);setGeminiKeySaved(true);}}).catch(()=>setLastError('API Key secure storage পড়া যায়নি।')); },[]);
+  const saveGeminiKey=async()=>{const key=geminiKeyInput.trim();if(key.length<20||key.length>256){Alert.alert('API Key সঠিক নয়','Google AI Studio থেকে পাওয়া সম্পূর্ণ Gemini API Key দাও।');return;}setGeminiKeyBusy(true);try{await SecureStore.setItemAsync('maya_gemini_api_key',key);setGeminiKey(key);setGeminiKeyInput('');setGeminiKeySaved(true);Alert.alert('সেভ হয়েছে','Gemini API Key এই ফোনে নিরাপদভাবে সংরক্ষণ করা হয়েছে।');}catch(e){Alert.alert('সেভ হয়নি',e.message||'Secure storage unavailable');}finally{setGeminiKeyBusy(false);}};
+  const removeGeminiKey=async()=>{try{await SecureStore.deleteItemAsync('maya_gemini_api_key');setGeminiKey('');setGeminiKeyInput('');setGeminiKeySaved(false);Alert.alert('মুছে ফেলা হয়েছে','এই ফোন থেকে Gemini API Key সরানো হয়েছে।');}catch(e){Alert.alert('মুছতে সমস্যা',e.message||'আবার চেষ্টা করো।');}};
   useEffect(()=>{
     let active=true;
     AsyncStorage.getItem(AGENT_RUN_KEY).then(raw=>{
@@ -376,7 +384,7 @@ export default function App() {
     setMessages(next);setMessage('');setBusy(true);setLastError('');
     try{
       const history=next.slice(-20).map(m=>({role:m.from==='maya'?'model':'user',text:m.text}));
-      const response=await fetch(API_URL+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history,companion:buildCompanionContext(character,skills,savedMemories)})});
+      const response=await fetch(API_URL+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json',...(geminiKey?{'x-maya-gemini-key':geminiKey}:{})},body:JSON.stringify({messages:history,companion:buildCompanionContext(character,skills,savedMemories)})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'সার্ভারে সমস্যা হয়েছে');
       const reply=data.reply||'একটু পরে আবার বলো।';
       setMessages(old=>[...old,{from:'maya',text:reply}].slice(-100));
@@ -470,7 +478,7 @@ export default function App() {
     if(visionBusy)return;
     setVisionBusy(true);setVisionResult('');
     try{
-      const response=await fetch(API_URL+'/api/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:screenFrame,mimeType:'image/jpeg',prompt:visionQuestion.trim()||'এই Android screen-টি বাংলায় বিশ্লেষণ করো। দৃশ্যমান লেখা, app state, button ও ব্যবহারকারীর পরবর্তী নিরাপদ পদক্ষেপ বলো। শুধু দৃশ্যমান তথ্যের ভিত্তিতে উত্তর দাও।'})});
+      const response=await fetch(API_URL+'/api/vision',{method:'POST',headers:{'Content-Type':'application/json',...(geminiKey?{'x-maya-gemini-key':geminiKey}:{})},body:JSON.stringify({image:screenFrame,mimeType:'image/jpeg',prompt:visionQuestion.trim()||'এই Android screen-টি বাংলায় বিশ্লেষণ করো। দৃশ্যমান লেখা, app state, button ও ব্যবহারকারীর পরবর্তী নিরাপদ পদক্ষেপ বলো। শুধু দৃশ্যমান তথ্যের ভিত্তিতে উত্তর দাও।'})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Screen analysis failed');
       setVisionResult(data.answer||'কোনো বিশ্লেষণ পাওয়া যায়নি।');
     }catch(e){Alert.alert('Screen analysis failed',e?.message||'আবার চেষ্টা করো।');}
@@ -496,7 +504,7 @@ export default function App() {
       setVisionImage(asset.uri);setVisionResult('');setVisionBusy(true);
       const moodPrompt='The user explicitly requested a one-time, consented mood check from this photo. Reply in Bengali. If a face is clearly visible, describe only observable facial expression cues such as smiling, frowning, or neutral, and state that this is uncertain and cannot reveal the person’s true inner feelings. Do not infer identity, personality, mental health, diagnosis, or sensitive traits. If no clear face is visible, say you cannot assess expression. Be gentle and ask the user how they actually feel. Additional user context: '+(visionQuestion.trim()||'None provided.');
       const prompt=source==='mood'?moodPrompt:(visionQuestion.trim()||(source==='camera'?'এই ছবিটি বাংলায় বিস্তারিত বর্ণনা করো। গুরুত্বপূর্ণ বস্তু, লেখা এবং দৃশ্যমান তথ্য বলো।':'এই স্ক্রিনশট/ছবিটি বাংলায় বিশ্লেষণ করো। দৃশ্যমান লেখা, অ্যাপের অবস্থা ও ব্যবহারকারীর পরবর্তী নিরাপদ পদক্ষেপ ব্যাখ্যা করো।'));
-      const response=await fetch(API_URL+'/api/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:asset.base64,mimeType:asset.mimeType||'image/jpeg',prompt})});
+      const response=await fetch(API_URL+'/api/vision',{method:'POST',headers:{'Content-Type':'application/json',...(geminiKey?{'x-maya-gemini-key':geminiKey}:{})},body:JSON.stringify({image:asset.base64,mimeType:asset.mimeType||'image/jpeg',prompt})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'ছবি বিশ্লেষণ করা যায়নি');
       setVisionResult(data.answer||'কোনো বিশ্লেষণ পাওয়া যায়নি।');
     }catch(e){Alert.alert('বিশ্লেষণ ব্যর্থ',e.message||'আবার চেষ্টা করো।');}
@@ -792,6 +800,8 @@ export default function App() {
   const settings=<ScrollView contentContainerStyle={s.pageContent}>
     <Header title="Settings" sub="Make Maya yours" onBack={()=>setScreen('home')}/>
     <View style={s.profileCard}><View style={s.profileAvatar}><Text style={{color:C.bg,fontWeight:'900',fontSize:24}}>ত</Text></View><View style={{flex:1}}><Text style={s.profileName}>তোমার MAYA</Text><Text style={s.profileSub}>Personal AI Companion</Text></View><Text style={{color:C.mint}}>✳</Text></View>
+    <Text style={s.sectionTitle}>Gemini API Key</Text>
+    <View style={s.settingCard}><Text style={s.settingTitle}>{geminiKeySaved?'API Key সংরক্ষিত':'নিজের Gemini API Key যোগ করো'}</Text><Text style={s.settingSub}>Google AI Studio থেকে API Key তৈরি করে এখানে দাও। Key এই ফোনের Android secure storage-এ থাকবে; GitHub-এ আপলোড হবে না। Chat ও Visual Hub এই Key ব্যবহার করবে।</Text><TextInput value={geminiKeyInput} onChangeText={setGeminiKeyInput} placeholder={geminiKeySaved?'নতুন Key দিলে পুরোনোটি বদলাবে':'Gemini API Key'} placeholderTextColor={C.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={s.noteInput}/><PrimaryButton title={geminiKeyBusy?'সেভ হচ্ছে...':'API Key সেভ করো'} onPress={saveGeminiKey} disabled={geminiKeyBusy||!geminiKeyInput.trim()}/>{geminiKeySaved?<PrimaryButton title="API Key মুছে ফেলো" secondary onPress={removeGeminiKey}/>:null}<Text style={s.settingSub}>Key না দিলে সার্ভারের configured Gemini Key ব্যবহার হবে। Key হারালে Google AI Studio থেকে নতুন Key তৈরি করো।</Text></View>
     <Text style={s.sectionTitle}>Account</Text>
     <View style={s.settingCard}><Text style={s.settingTitle}>{account?account.email:'MAYA Cloud Account'}</Text><Text style={s.settingSub}>{cloudReady?'Cloud login configured':'Supabase URL ও anon key সেট করতে হবে'}</Text>{account?<PrimaryButton title="Sign Out" secondary onPress={async()=>{await signOut();setAccount(null);}}/>:<><TextInput value={displayName} onChangeText={setDisplayName} placeholder="তোমার নাম (Sign up-এর জন্য)" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email" placeholderTextColor={C.muted} style={s.noteInput}/><TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Password (কমপক্ষে ৬ অক্ষর)" placeholderTextColor={C.muted} style={s.noteInput}/><PrimaryButton title={authBusy?'অপেক্ষা করো...':'Sign In'} onPress={()=>submitAuth(false)} disabled={!cloudReady||authBusy||!email||!password}/><PrimaryButton title="নতুন Account তৈরি" secondary onPress={()=>submitAuth(true)} disabled={!cloudReady||authBusy||!email||password.length<6}/></>}</View>
     <Text style={s.sectionTitle}>Preferences & Notifications</Text>
