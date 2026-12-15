@@ -1,7 +1,7 @@
 // Image understanding endpoint. Keep Gemini credentials on the server only.
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') { res.setHeader('Allow','POST'); return res.status(405).json({error:'Method not allowed'}); }
-  const suppliedKey = req.headers['x-maya-gemini-key'];
+  const suppliedKey = (req.headers || {})['x-maya-gemini-key'];
   const key = typeof suppliedKey === 'string' && suppliedKey.length >= 20 && suppliedKey.length <= 256 ? suppliedKey : process.env.GEMINI_API_KEY;
   if (!key) return res.status(503).json({error:'AI service is not configured.'});
   const { image, mimeType = 'image/jpeg', prompt = 'Describe this image in detail.' } = req.body || {};
