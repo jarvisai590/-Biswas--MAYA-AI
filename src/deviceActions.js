@@ -16,7 +16,8 @@ export function describeDeviceAction(action) {
   if (action.type === 'dial') return 'ফোনের ডায়ালারে নম্বরটি খুলবে। কল নিজে থেকে করা হবে না; Dialer থেকে তোমাকেই কল শুরু করতে হবে।';
   if (action.type === 'sms') return 'SMS অ্যাপে নম্বর ও বার্তা বসবে। পাঠানোর আগে তুমি নিজে দেখে Send চাপবে।';
   if (action.type === 'open_app') return 'তালিকাভুক্ত অ্যাপটি ফোনে ইনস্টল থাকলে সেটি খোলার চেষ্টা করবে; না থাকলে তার ওয়েবসাইট খুলবে।';
-  if (action.type === 'open_url') return 'অনুমোদিত HTTPS ওয়েব ঠিকানাটি ব্রাউজারে খুলবে।';
+  if (action.type === 'open_url') return 'তোমার অনুমতি নিয়ে HTTPS ওয়েব ঠিকানাটি ব্রাউজারে খুলবে।';
+  if (action.type === 'search_web') return 'তোমার অনুমতি নিয়ে এই প্রশ্নটি Google-এ খুঁজবে; ফলাফল তুমি নিজে পর্যালোচনা করবে।';
   if (action.type === 'open_settings') return 'Android-এর নির্বাচিত Settings পেজ খুলবে; কোনো permission নিজে থেকে চালু হবে না।';
   if (action.type === 'set_alarm') return 'Clock app-এ alarm-এর সময় বসিয়ে review করার screen খুলবে; তোমাকে নিজে Save করতে হবে।';
   if (action.type === 'set_timer') return 'Clock app-এ timer বসিয়ে review করার screen খুলবে; তোমাকে নিজে Start করতে হবে।';
