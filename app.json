@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "BISWAS MAYA AI",
+    "scheme": "maya",
     "slug": "biswas-maya-ai",
     "version": "1.3.0",
     "orientation": "portrait",
