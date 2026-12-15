@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - maya/android-7-support
     paths:
       - ".github/workflows/android-apk.yml"
 
