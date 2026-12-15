@@ -297,19 +297,18 @@ function withMayaVoiceAssistant(config) {
     };
 
     Object.entries(files).forEach(([name, source]) => fs.writeFileSync(path.join(javaDir, name), source));
-    // Join XML source lines with actual LF characters so Android's XML parser can read the resource.
-    fs.writeFileSync(path.join(resDir, 'maya_accessibility_service.xml'), [
-      '<?xml version="1.0" encoding="utf-8"?>',
-      '<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"',
-      '  android:accessibilityEventTypes="typeWindowStateChanged"',
-      '  android:accessibilityFeedbackType="feedbackGeneric"',
-      '  android:notificationTimeout="100"',
-      '  android:canRetrieveWindowContent="false"',
-      '  android:canPerformGestures="false"',
-      '  android:canRequestFilterKeyEvents="false"',
-      '  android:description="@string/maya_accessibility_service_description"',
-      ' />'
-    ].join('\n'));
+    // Write a literal multiline XML document; avoid escaped separators in generated resources.
+    const accessibilityXml = `<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+  android:accessibilityEventTypes="typeWindowStateChanged"
+  android:accessibilityFeedbackType="feedbackGeneric"
+  android:notificationTimeout="100"
+  android:canRetrieveWindowContent="false"
+  android:canPerformGestures="false"
+  android:canRequestFilterKeyEvents="false"
+  android:description="@string/maya_accessibility_service_description"
+ />`;
+    fs.writeFileSync(path.join(resDir, 'maya_accessibility_service.xml'), accessibilityXml);
     const valuesDir = path.join(mod.modRequest.platformProjectRoot, 'app', 'src', 'main', 'res', 'values');
     fs.mkdirSync(valuesDir, { recursive: true });
     const stringsPath = path.join(valuesDir, 'maya_accessibility_strings.xml');
