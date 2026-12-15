@@ -424,6 +424,21 @@ export default function App() {
   };
   const stopVoiceInput=()=>{try{ExpoSpeechRecognitionModule.stop();}catch(e){setListening(false);}};
   useEffect(()=>{startVoiceCaptureRef.current=startVoiceInput;});
+  // Android VoiceInteractionSession opens MAYA with this explicit URI.
+  // Route into chat and begin a user-visible, permission-gated push-to-talk session.
+  useEffect(()=>{
+    let active=true;
+    const handleAssistantUrl=(url)=>{
+      if(!active||typeof url!=='string'||!url.startsWith('maya://assistant'))return;
+      setScreen('chat');
+      setLastError('');
+      // Let the app route settle before requesting microphone permission / starting recognition.
+      requestAnimationFrame(()=>{if(active)startVoiceCaptureRef.current?.();});
+    };
+    Linking.getInitialURL().then(handleAssistantUrl).catch(()=>{});
+    const subscription=Linking.addEventListener('url',({url})=>handleAssistantUrl(url));
+    return()=>{active=false;subscription.remove();};
+  },[]);
   const speakMayaReply=async(text,force=false)=>{
     if((!voiceEnabled&&!force)||!skillEnabled('voice')||Platform.OS==='web'||!text)return;
     try{
