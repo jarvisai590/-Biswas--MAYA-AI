@@ -44,6 +44,9 @@ test('rejects invalid phone numbers and bounds SMS message length', () => {
 test('detects English and Bengali wake phrases and extracts a following command', () => {
   assert.deepEqual(extractWakePhraseCommand('Hey Maya open WhatsApp'), { phrase: 'hey maya', command: 'open whatsapp' });
   assert.deepEqual(extractWakePhraseCommand('হ্যালো মায়া ইউটিউব খোলো'), { phrase: 'হ্যালো মায়া', command: 'ইউটিউব খোলো' });
+  assert.equal(extractWakePhraseCommand('I was talking about Hey Maya earlier'), null);
+  assert.equal(extractWakePhraseCommand('Please say hey maya open WhatsApp'), null);
+  assert.deepEqual(extractWakePhraseCommand('Hey Maya'), { phrase: 'hey maya', command: '' });
   assert.deepEqual(extractWakePhraseCommand('আমি মায়ার সাথে কথা বলছি'), null);
 });
 
