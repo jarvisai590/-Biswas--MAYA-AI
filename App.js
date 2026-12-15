@@ -28,22 +28,36 @@ Notifications.setNotificationHandler({
   })
 });
 
-function MayaOrb({ size=116 }) {
+function MayaOrb({ size=116, speaking=false, listening=false, thinking=false }) {
   const pulse=useRef(new Animated.Value(0)).current;
+  const mouth=useRef(new Animated.Value(0)).current;
   useEffect(()=>{
+    const duration=speaking?360:listening?900:thinking?700:2200;
     const loop=Animated.loop(Animated.sequence([
-      Animated.timing(pulse,{toValue:1,duration:2200,useNativeDriver:true}),
-      Animated.timing(pulse,{toValue:0,duration:2200,useNativeDriver:true})
+      Animated.timing(pulse,{toValue:1,duration,useNativeDriver:true}),
+      Animated.timing(pulse,{toValue:0,duration,useNativeDriver:true})
     ]));
-    loop.start(); return ()=>loop.stop();
-  },[pulse]);
-  const scale=pulse.interpolate({inputRange:[0,1],outputRange:[1,1.055]});
-  const opacity=pulse.interpolate({inputRange:[0,1],outputRange:[0.22,0.55]});
-  return <View style={{width:size+34,height:size+34,alignItems:'center',justifyContent:'center'}}>
-    <Animated.View style={{position:'absolute',width:size+28,height:size+28,borderRadius:(size+28)/2,backgroundColor:C.mint,opacity,transform:[{scale}]}}/>
-    <Animated.View style={{width:size,height:size,borderRadius:size/2,alignItems:'center',justifyContent:'center',backgroundColor:'#244B48',borderWidth:1,borderColor:'#B8F5E0',transform:[{scale}],shadowColor:C.mint,shadowOpacity:0.35,shadowRadius:25,elevation:12}}>
-      <View style={{width:size*.72,height:size*.72,borderRadius:size,backgroundColor:'#122A2B',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#77CBB2'}}>
+    loop.start();
+    return ()=>loop.stop();
+  },[pulse,speaking,listening,thinking]);
+  useEffect(()=>{
+    if(!speaking){mouth.stopAnimation();mouth.setValue(0);return;}
+    const loop=Animated.loop(Animated.sequence([
+      Animated.timing(mouth,{toValue:1,duration:115,useNativeDriver:true}),
+      Animated.timing(mouth,{toValue:0,duration:145,useNativeDriver:true})
+    ]));
+    loop.start();return ()=>loop.stop();
+  },[mouth,speaking]);
+  const scale=pulse.interpolate({inputRange:[0,1],outputRange:[1,speaking?1.11:listening?1.075:1.055]});
+  const opacity=pulse.interpolate({inputRange:[0,1],outputRange:[speaking?0.32:0.22,speaking?0.78:0.55]});
+  const mouthHeight=mouth.interpolate({inputRange:[0,1],outputRange:[2,Math.max(5,size*.075)]});
+  const stateLabel=speaking?'MAYA SPEAKING':listening?'LISTENING':thinking?'THINKING':'READY';
+  return <View accessible accessibilityLabel={stateLabel} style={{width:size+34,height:size+34,alignItems:'center',justifyContent:'center'}}>
+    <Animated.View style={{position:'absolute',width:size+28,height:size+28,borderRadius:(size+28)/2,backgroundColor:speaking?C.lilac:C.mint,opacity,transform:[{scale}]}}/>
+    <Animated.View style={{width:size,height:size,borderRadius:size/2,alignItems:'center',justifyContent:'center',backgroundColor:speaking?'#302A50':'#244B48',borderWidth:1,borderColor:speaking?'#C9BCFF':'#B8F5E0',transform:[{scale}],shadowColor:speaking?C.lilac:C.mint,shadowOpacity:0.42,shadowRadius:speaking?32:25,elevation:12}}>
+      <View style={{width:size*.72,height:size*.72,borderRadius:size,backgroundColor:'#122A2B',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:speaking?'#A99BFF':'#77CBB2'}}>
         <Text style={{fontSize:size*.34,color:'#D9FFF1',fontWeight:'300'}}>✳</Text>
+        <Animated.View style={{width:Math.max(9,size*.13),height:mouthHeight,borderRadius:8,backgroundColor:speaking?'#D9CFFF':'#77CBB2',marginTop:Math.max(2,size*.035),opacity:speaking?1:0.65}}/>
       </View>
     </Animated.View>
   </View>;
@@ -128,6 +142,7 @@ export default function App() {
   const [companionLoaded,setCompanionLoaded]=useState(false);
   const [cloudProfileLoadedFor,setCloudProfileLoadedFor]=useState(null);
   const [voiceEnabled,setVoiceEnabled]=useState(true);
+  const [voicePlaying,setVoicePlaying]=useState(false);
   const [voiceLanguage,setVoiceLanguage]=useState('bn-BD');
   const [voiceLoaded,setVoiceLoaded]=useState(false);
   const voiceSoundRef=useRef(null);
@@ -309,13 +324,18 @@ export default function App() {
     if((!voiceEnabled&&!force)||!skillEnabled('voice')||Platform.OS==='web'||!text)return;
     try{
       if(voiceSoundRef.current){await voiceSoundRef.current.unloadAsync().catch(()=>{});voiceSoundRef.current=null;}
+      setVoicePlaying(false);
       const response=await fetch(API_URL+'/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||'ElevenLabs voice পাওয়া যায়নি');
       const {sound}=await Audio.Sound.createAsync({uri:'data:audio/mpeg;base64,'+data.audio},{shouldPlay:true});
       voiceSoundRef.current=sound;
-      sound.setOnPlaybackStatusUpdate(status=>{if(status.didJustFinish){sound.unloadAsync().catch(()=>{});if(voiceSoundRef.current===sound)voiceSoundRef.current=null;}});
-    }catch(e){setLastError('MAYA ভয়েস: '+(e.message||'ভয়েস চালু হয়নি')+'। Vercel-এ ELEVENLABS_API_KEY যোগ করা আছে কি না দেখো।');}
+      setVoicePlaying(true);
+      sound.setOnPlaybackStatusUpdate(status=>{
+        if(typeof status.isPlaying==='boolean')setVoicePlaying(status.isPlaying);
+        if(status.didJustFinish){setVoicePlaying(false);sound.unloadAsync().catch(()=>{});if(voiceSoundRef.current===sound)voiceSoundRef.current=null;}
+      });
+    }catch(e){setVoicePlaying(false);setLastError('MAYA ভয়েস: '+(e.message||'ভয়েস চালু হয়নি')+'। Vercel-এ ELEVENLABS_API_KEY যোগ করা আছে কি না দেখো।');}
   };
   const send=async(overrideText)=>{
     const clean=String(overrideText??message).trim();if(!clean||busy)return;
@@ -517,7 +537,7 @@ export default function App() {
     <View style={s.heroCard}>
       <View style={s.heroGlow}/>
       <View style={s.heroTopline}><View style={s.onlinePill}><View style={s.onlineDot}/><Text style={s.onlineText}>MAYA IS HERE</Text></View><Text style={s.heroTiny}>✦  YOUR COMPANION</Text></View>
-      <MayaOrb size={138}/>
+      <MayaOrb size={138} speaking={voicePlaying} listening={listening} thinking={busy}/>
       <Text style={s.heroTitle}>I’m Maya</Text>
       <Text style={s.heroCopy}>Tell me what’s on your mind.{'\n'}I’m listening.</Text>
       <PrimaryButton title="Start a Conversation   ↗" onPress={()=>setScreen('chat')}/>
@@ -539,7 +559,7 @@ export default function App() {
   const chat=<KeyboardAvoidingView style={s.chatRoot} behavior={Platform.OS==='ios'?'padding':'height'}>
     <Header title="Chat with Maya" sub="I’m here to listen" onBack={()=>setScreen('home')}/>
     <ScrollView style={s.chatScroll} contentContainerStyle={s.chatList} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-      <View style={s.chatWelcome}><MayaOrb size={48}/><Text style={s.chatWelcomeTitle}>হাই, I’m Maya 💚</Text><Text style={s.chatWelcomeSub}>যা ইচ্ছে বলতে পারো।</Text></View>
+      <View style={s.chatWelcome}><MayaOrb size={48} speaking={voicePlaying} listening={listening} thinking={busy}/><Text style={s.chatWelcomeTitle}>হাই, I’m Maya 💚</Text><Text style={s.chatWelcomeSub}>যা ইচ্ছে বলতে পারো।</Text></View>
       {messages.map((m,i)=><View key={i} style={[s.bubble,m.from==='you'?s.mine:s.theirs]}><Text style={[s.bubbleText,m.from==='you'&&{color:'#10221E'}]}>{m.text}</Text></View>)}
       {busy?<View style={s.typingRow}><ActivityIndicator color={C.mint}/><Text style={s.typing}>Maya is thinking...</Text></View>:null}
       {lastError?<Text style={s.errorText}>{lastError}</Text>:null}
@@ -657,6 +677,14 @@ export default function App() {
   const characterScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled">
     <Header title="MAYA Character" sub="Choose a personality and customize it" onBack={()=>setScreen('home')}/>
     <View style={s.settingCard}>
+      <Text style={s.settingTitle}>Live Avatar Preview</Text>
+      <View style={{alignItems:'center',paddingVertical:10}}>
+        <MayaOrb size={112} speaking={voicePlaying} listening={listening} thinking={busy}/>
+        <Text style={{color:C.mint,fontSize:10,fontWeight:'900',letterSpacing:1.5,marginTop:8}}>{voicePlaying?'MAYA IS SPEAKING':listening?'LISTENING TO YOU':busy?'THINKING':'READY TO TALK'}</Text>
+      </View>
+      <Text style={s.settingSub}>MAYA-র ভয়েস চললে orb-এর আলো, pulse ও mouth indicator অ্যানিমেট হয়। এটি audio playback-এর সঙ্গে sync করা 2D visualizer—এখনো 3D face/model বা phoneme-accurate lip-sync নয়।</Text>
+    </View>
+    <View style={s.settingCard}>
       <Text style={s.settingTitle}>Personality Presets</Text>
       <Text style={s.settingSub}>প্রতিটি preset MAYA-র কথার ধরন বদলায়। এটি একটি AI persona—বাস্তব মানুষের অনুভূতির দাবি নয়।</Text>
       <PrimaryButton title="Companion — Warm & Affectionate" onPress={()=>setCharacter({name:'MAYA',tone:'Warm, affectionate, playful, gentle and emotionally attentive; speak naturally in Bengali.',instructions:'Be caring and affectionate in a respectful girlfriend-style companion voice. Notice emotional cues but do not assume. Ask how the user feels when uncertain. Never claim to be human or to literally feel love.'})}/>
@@ -664,7 +692,7 @@ export default function App() {
       <PrimaryButton title="Venom — Bold & Witty" secondary onPress={()=>setCharacter({name:'MAYA Venom',tone:'Bold, witty, sharp, confident and playful.',instructions:'Use clever humor and direct language. Be confident without being cruel, threatening, humiliating or abusive. Keep advice accurate and safe.'})}/>
     </View>
     <View style={s.settingCard}>
-      <Text style={s.settingTitle}>Character Name</Text><TextInput value={character.name} onChangeText={name=>setCharacter(old=>({...old,name}))} placeholder="MAYA" placeholderTextColor={C.muted} style={s.noteInput}/><Text style={s.settingTitle}>Conversation Style</Text><TextInput value={character.tone} onChangeText={tone=>setCharacter(old=>({...old,tone}))} placeholder="স্নেহশীল, স্বাভাবিক, বন্ধুত্বপূর্ণ" placeholderTextColor={C.muted} style={s.noteInput}/><Text style={s.settingTitle}>Custom Instructions</Text><TextInput value={character.instructions} onChangeText={instructions=>setCharacter(old=>({...old,instructions}))} multiline placeholder="MAYA কীভাবে কথা বলবে?" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:90,textAlignVertical:'top'}]}/><Text style={s.settingSub}>পরিবর্তনগুলো ফোনে সংরক্ষিত হবে এবং পরের Chat-এ ব্যবহার হবে। 3D character animation, lip-sync এবং আলাদা persona voice এখনো বাকি।</Text></View></ScrollView>;
+      <Text style={s.settingTitle}>Character Name</Text><TextInput value={character.name} onChangeText={name=>setCharacter(old=>({...old,name}))} placeholder="MAYA" placeholderTextColor={C.muted} style={s.noteInput}/><Text style={s.settingTitle}>Conversation Style</Text><TextInput value={character.tone} onChangeText={tone=>setCharacter(old=>({...old,tone}))} placeholder="স্নেহশীল, স্বাভাবিক, বন্ধুত্বপূর্ণ" placeholderTextColor={C.muted} style={s.noteInput}/><Text style={s.settingTitle}>Custom Instructions</Text><TextInput value={character.instructions} onChangeText={instructions=>setCharacter(old=>({...old,instructions}))} multiline placeholder="MAYA কীভাবে কথা বলবে?" placeholderTextColor={C.muted} style={[s.noteInput,{minHeight:90,textAlignVertical:'top'}]}/><Text style={s.settingSub}>পরিবর্তনগুলো ফোনে সংরক্ষিত হবে এবং পরের Chat-এ ব্যবহার হবে। 3D character model, facial expressions, phoneme-accurate lip-sync এবং আলাদা persona voice এখনো বাকি।</Text></View></ScrollView>;
 
   const skillsScreen=<ScrollView contentContainerStyle={s.pageContent} keyboardShouldPersistTaps="handled">
     <Header title="MAYA Skills" sub="Built-in and custom capabilities" onBack={()=>setScreen('home')}/>
