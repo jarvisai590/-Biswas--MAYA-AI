@@ -21,7 +21,7 @@ const API_URL = (process.env.EXPO_PUBLIC_MAYA_API_URL || 'https://mayaai10.verce
 const STORAGE_KEY = '@biswas_maya_chat_v1';
 const AGENT_RUN_KEY = '@biswas_maya_agent_run_v1';
 const NOTES_KEY = '@biswas_maya_notes_v1';
-const C = { bg:'#050A18', surface:'#0D1730', surface2:'#142342', line:'#24436D', text:'#F4F8FF', muted:'#91A7C8', mint:'#55C8FF', mintDark:'#102D58', lilac:'#A99BFF', coral:'#F2B6A0', green:'#73D6A7' };
+const C = { bg:'#F3F6FC', surface:'#FFFFFF', surface2:'#EAF0FA', line:'#DCE5F2', text:'#202B43', muted:'#78859B', mint:'#7188F8', mintDark:'#E8ECFF', lilac:'#9B8AF5', coral:'#E99B83', green:'#56B995' };
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -579,15 +579,15 @@ export default function App() {
     </View>
     <View style={s.sectionRow}><Text style={s.sectionTitle}>Made for You</Text><Text style={s.sectionHint}>EXPLORE</Text></View>
     <View style={s.featureGrid}>
-      <Pressable onPress={()=>setScreen('chat')} style={[s.featureCard,{backgroundColor:'#182B2A'}]}><View style={[s.featureIcon,{backgroundColor:'#254B43'}]}><Text style={{color:C.mint,fontSize:21}}>✧</Text></View><Text style={s.featureTitle}>AI Chat</Text><Text style={s.featureSub}>Chat with Maya</Text><Text style={s.featureArrow}>↗</Text></Pressable>
-      <Pressable onPress={()=>setScreen('notes')} style={[s.featureCard,{backgroundColor:'#28243A'}]}><View style={[s.featureIcon,{backgroundColor:'#40375A'}]}><Text style={{color:C.lilac,fontSize:21}}>▤</Text></View><Text style={s.featureTitle}>My Notes</Text><Text style={s.featureSub}>Ideas and plans</Text><Text style={s.featureArrow}>↗</Text></Pressable>
-      <Pressable onPress={()=>setScreen('memory')} style={[s.featureCard,{backgroundColor:'#342923'}]}><View style={[s.featureIcon,{backgroundColor:'#594033'}]}><Text style={{color:C.coral,fontSize:21}}>♡</Text></View><Text style={s.featureTitle}>Memory</Text><Text style={s.featureSub}>Things worth remembering</Text><Text style={s.featureArrow}>↗</Text></Pressable>
-      <Pressable onPress={()=>setScreen('agent')} style={[s.featureCard,{backgroundColor:'#202D3B'}]}><View style={[s.featureIcon,{backgroundColor:'#34485A'}]}><Text style={{color:'#A8D6F2',fontSize:21}}>⚙</Text></View><Text style={s.featureTitle}>Agent Mode</Text><Text style={s.featureSub}>কাজের পরিকল্পনা করো</Text><Text style={s.featureArrow}>↗</Text></Pressable>
-      <Pressable onPress={()=>setScreen('vision')} style={[s.featureCard,{backgroundColor:'#1F2C39'}]}><View style={[s.featureIcon,{backgroundColor:'#30465A'}]}><Text style={{color:'#A8D6F2',fontSize:21}}>▧</Text></View><Text style={s.featureTitle}>Visual Hub</Text><Text style={s.featureSub}>Analyse photos and screenshots</Text><Text style={s.featureArrow}>↗</Text></Pressable>
-      <Pressable onPress={()=>setScreen('tools')} style={[s.featureCard,{backgroundColor:'#302A25'}]}><View style={[s.featureIcon,{backgroundColor:'#594333'}]}><Text style={{color:C.coral,fontSize:21}}>⌁</Text></View><Text style={s.featureTitle}>Phone Actions</Text><Text style={s.featureSub}>Calls, messages and app shortcuts</Text><Text style={s.featureArrow}>↗</Text></Pressable>
-      <Pressable onPress={()=>setScreen('character')} style={[s.featureCard,{backgroundColor:'#2B263A'}]}><View style={[s.featureIcon,{backgroundColor:'#453B5D'}]}><Text style={{color:C.lilac,fontSize:21}}>✦</Text></View><Text style={s.featureTitle}>Character</Text><Text style={s.featureSub}>MAYA-র ব্যক্তিত্ব সাজাও</Text><Text style={s.featureArrow}>↗</Text></Pressable>
-      <Pressable onPress={()=>setScreen('skills')} style={[s.featureCard,{backgroundColor:'#1F3031'}]}><View style={[s.featureIcon,{backgroundColor:'#2D4D48'}]}><Text style={{color:C.mint,fontSize:21}}>⌘</Text></View><Text style={s.featureTitle}>Skills</Text><Text style={s.featureSub}>কাজের ক্ষমতা চালু/বন্ধ</Text><Text style={s.featureArrow}>↗</Text></Pressable>
-      <Pressable onPress={()=>setScreen('world')} style={[s.featureCard,{backgroundColor:'#302B24'}]}><View style={[s.featureIcon,{backgroundColor:'#594A32'}]}><Text style={{color:C.coral,fontSize:21}}>☼</Text></View><Text style={s.featureTitle}>Your World</Text><Text style={s.featureSub}>আজকের Notes ও রিমাইন্ডার</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('chat')} style={[s.featureCard,{backgroundColor:'#F0F3FF'}]}><View style={[s.featureIcon,{backgroundColor:'#E1E8FF'}]}><Text style={{color:C.mint,fontSize:21}}>✧</Text></View><Text style={s.featureTitle}>AI Chat</Text><Text style={s.featureSub}>Chat with Maya</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('notes')} style={[s.featureCard,{backgroundColor:'#F2EEFF'}]}><View style={[s.featureIcon,{backgroundColor:'#E8E0FF'}]}><Text style={{color:C.lilac,fontSize:21}}>▤</Text></View><Text style={s.featureTitle}>My Notes</Text><Text style={s.featureSub}>Ideas and plans</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('memory')} style={[s.featureCard,{backgroundColor:'#FFF2EC'}]}><View style={[s.featureIcon,{backgroundColor:'#FFE6D9'}]}><Text style={{color:C.coral,fontSize:21}}>♡</Text></View><Text style={s.featureTitle}>Memory</Text><Text style={s.featureSub}>Things worth remembering</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('agent')} style={[s.featureCard,{backgroundColor:'#EAF4FF'}]}><View style={[s.featureIcon,{backgroundColor:'#DCEEFF'}]}><Text style={{color:'#A8D6F2',fontSize:21}}>⚙</Text></View><Text style={s.featureTitle}>Agent Mode</Text><Text style={s.featureSub}>কাজের পরিকল্পনা করো</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('vision')} style={[s.featureCard,{backgroundColor:'#EAF5F7'}]}><View style={[s.featureIcon,{backgroundColor:'#DDF0F3'}]}><Text style={{color:'#A8D6F2',fontSize:21}}>▧</Text></View><Text style={s.featureTitle}>Visual Hub</Text><Text style={s.featureSub}>Analyse photos and screenshots</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('tools')} style={[s.featureCard,{backgroundColor:'#FFF4E8'}]}><View style={[s.featureIcon,{backgroundColor:'#FFE8D1'}]}><Text style={{color:C.coral,fontSize:21}}>⌁</Text></View><Text style={s.featureTitle}>Phone Actions</Text><Text style={s.featureSub}>Calls, messages and app shortcuts</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('character')} style={[s.featureCard,{backgroundColor:'#F1EDFF'}]}><View style={[s.featureIcon,{backgroundColor:'#E5DEFF'}]}><Text style={{color:C.lilac,fontSize:21}}>✦</Text></View><Text style={s.featureTitle}>Character</Text><Text style={s.featureSub}>MAYA-র ব্যক্তিত্ব সাজাও</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('skills')} style={[s.featureCard,{backgroundColor:'#E8F6F1'}]}><View style={[s.featureIcon,{backgroundColor:'#D9F0E8'}]}><Text style={{color:C.mint,fontSize:21}}>⌘</Text></View><Text style={s.featureTitle}>Skills</Text><Text style={s.featureSub}>কাজের ক্ষমতা চালু/বন্ধ</Text><Text style={s.featureArrow}>↗</Text></Pressable>
+      <Pressable onPress={()=>setScreen('world')} style={[s.featureCard,{backgroundColor:'#FFF5E7'}]}><View style={[s.featureIcon,{backgroundColor:'#F8E8C9'}]}><Text style={{color:C.coral,fontSize:21}}>☼</Text></View><Text style={s.featureTitle}>Your World</Text><Text style={s.featureSub}>আজকের Notes ও রিমাইন্ডার</Text><Text style={s.featureArrow}>↗</Text></Pressable>
     </View>
     <View style={s.quoteCard}><Text style={s.quoteMark}>“</Text><Text style={s.quoteText}>কখনো কখনো শুধু একজন মন দিয়ে শুনলেই দিনটা সুন্দর হয়ে যায়।</Text><Text style={s.quoteBy}>— MAYA</Text></View>
   </ScrollView>;
@@ -829,32 +829,32 @@ const s=StyleSheet.create({
   loaderFill:{width:'78%',height:3,backgroundColor:C.mint,borderRadius:9},
   homeContent:{padding:20,paddingBottom:30},
   homeTop:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:10,marginBottom:22},
-  greeting:{fontSize:27,fontWeight:'900',color:C.text,marginTop:8},
-  avatar:{width:43,height:43,borderRadius:16,backgroundColor:'#D4F3E7',alignItems:'center',justifyContent:'center'},
-  avatarText:{color:'#17372F',fontSize:18,fontWeight:'900'},
-  heroCard:{backgroundColor:'#172923',borderRadius:30,borderWidth:1,borderColor:'#315348',padding:20,alignItems:'center',overflow:'hidden'},
-  heroGlow:{position:'absolute',width:260,height:260,borderRadius:150,backgroundColor:'#4A9C7D',opacity:.09,top:40},
+  greeting:{fontSize:27,fontWeight:'900',color:'#202B43',marginTop:8},
+  avatar:{width:43,height:43,borderRadius:16,backgroundColor:'#E6EAFE',alignItems:'center',justifyContent:'center'},
+  avatarText:{color:'#586FD7',fontSize:18,fontWeight:'900'},
+  heroCard:{backgroundColor:'#FFFFFF',borderRadius:30,borderWidth:1,borderColor:'#E2E8F4',padding:20,alignItems:'center',overflow:'hidden',shadowColor:'#7486B8',shadowOpacity:.10,shadowRadius:18,elevation:4},
+  heroGlow:{position:'absolute',width:260,height:260,borderRadius:150,backgroundColor:'#AAB8FF',opacity:.16,top:40},
   heroTopline:{width:'100%',flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12},
-  onlinePill:{flexDirection:'row',alignItems:'center',gap:7,backgroundColor:'#24483D',paddingHorizontal:11,paddingVertical:7,borderRadius:30},
+  onlinePill:{flexDirection:'row',alignItems:'center',gap:7,backgroundColor:'#EEF1FF',paddingHorizontal:11,paddingVertical:7,borderRadius:30},
   onlineText:{fontSize:9,color:C.mint,fontWeight:'900',letterSpacing:1.1},
-  heroTiny:{fontSize:8,color:'#8BA99D',letterSpacing:1,fontWeight:'800'},
+  heroTiny:{fontSize:8,color:'#8994AB',letterSpacing:1,fontWeight:'800'},
   heroTitle:{fontSize:25,color:C.text,fontWeight:'900',marginTop:2},
-  heroCopy:{fontSize:13,color:'#B8C9C1',lineHeight:22,textAlign:'center',marginTop:8,marginBottom:18},
+  heroCopy:{fontSize:13,color:'#77849B',lineHeight:22,textAlign:'center',marginTop:8,marginBottom:18},
   button:{backgroundColor:C.mint,borderRadius:16,minHeight:48,paddingHorizontal:23,alignItems:'center',justifyContent:'center',alignSelf:'stretch'},
   buttonSecondary:{backgroundColor:C.surface2,borderWidth:1,borderColor:C.line},
   buttonSmall:{minHeight:38,paddingHorizontal:14},
   buttonText:{color:'#10251E',fontSize:14,fontWeight:'900'},  sectionRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:27,marginBottom:13},
-  sectionTitle:{color:C.text,fontSize:17,fontWeight:'900',marginBottom:13},
+  sectionTitle:{color:'#202B43',fontSize:17,fontWeight:'900',marginBottom:13},
   sectionHint:{color:C.muted,fontSize:9,fontWeight:'900',letterSpacing:2},
   featureGrid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:11},
   featureCard:{width:'48.4%',minHeight:142,borderRadius:22,padding:14,borderWidth:1,borderColor:'#ffffff10'},
   featureIcon:{width:40,height:40,borderRadius:14,alignItems:'center',justifyContent:'center',marginBottom:12},
-  featureTitle:{color:C.text,fontSize:14,fontWeight:'900'},
-  featureSub:{color:'#A5B0BC',fontSize:10,marginTop:5},
+  featureTitle:{color:'#25314A',fontSize:14,fontWeight:'900'},
+  featureSub:{color:'#78859B',fontSize:10,marginTop:5},
   featureArrow:{position:'absolute',right:14,top:17,color:'#D0DED7',fontSize:15},
-  quoteCard:{marginTop:17,padding:17,borderRadius:20,backgroundColor:C.surface,borderWidth:1,borderColor:C.line},
+  quoteCard:{marginTop:17,padding:17,borderRadius:20,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E1E7F2'},
   quoteMark:{fontSize:30,color:C.mint,height:25,fontWeight:'900'},
-  quoteText:{fontSize:13,color:'#D7E0E7',lineHeight:22},
+  quoteText:{fontSize:13,color:'#56627A',lineHeight:22},
   quoteBy:{fontSize:9,color:C.mint,letterSpacing:2,fontWeight:'900',marginTop:10},
   tabBar:{height:68,backgroundColor:'#0E141E',borderTopWidth:1,borderTopColor:C.line,flexDirection:'row',alignItems:'center',justifyContent:'space-around',paddingHorizontal:5,paddingBottom:Platform.OS==='android'?3:0},
   tab:{flex:1,alignItems:'center',justifyContent:'center',height:60,gap:3},
