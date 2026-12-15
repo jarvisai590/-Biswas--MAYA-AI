@@ -283,7 +283,7 @@ function withMayaVoiceAssistant(config) {
         '    if (!MayaAccessibilityService.isEnabled(reactContext)) { promise.reject("E_ACCESSIBILITY_DISABLED", "Enable MAYA in Android Accessibility settings first"); return }',
         '    if (MayaAccessibilityService.perform(reactContext, actionId)) promise.resolve(true) else promise.reject("E_GLOBAL_ACTION_FAILED", "Android did not perform this action")',
         '  }',
-        '  @ReactMethod fun addListener(eventName: String) {},
+        '  @ReactMethod fun addListener(eventName: String) {}',
         '  @ReactMethod fun removeListeners(count: Int) {}',
         '  private fun emit(name: String, params: WritableMap) { reactContext.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit(name, params) }',
         '  override fun invalidate() { receiver?.let { try { reactContext.unregisterReceiver(it) } catch (_: Exception) {} }; receiver = null; try { reactContext.stopService(Intent(reactContext, MayaScreenCaptureService::class.java)) } catch (_: Exception) {}; super.invalidate() }',
